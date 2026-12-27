@@ -25,12 +25,27 @@ export CGO_ENABLED=0
 
 mkdir -p "$OUT"
 
-# 前端产物缺失时先构建（正式打包需要；CI 会显式构建）
-if [ ! -d web/dist/assets ] && command -v npm >/dev/null 2>&1; then
+# 前端产物：go:embed 读的是 internal/web/dist，必须和源码保持同步。
+# 旧逻辑只在 web/dist/assets 缺失时才构建，单独跑过 npm run build（只更新
+# web/dist、不更新 internal/web/dist）或改完源码没重建时，会把旧界面嵌进二进制
+# （现象：手机/9097 仍是旧版顶部导航和旧配色）。
+sync_web_dist() {
+	rm -rf internal/web/dist/assets
+	mkdir -p internal/web/dist
+	cp -r web/dist/* internal/web/dist/
+	touch internal/web/dist/index.html
+}
+NEED_BUILD=0
+if [ ! -d web/dist/assets ] || [ -n "$(find web/src web/index.html web/package.json web/vite.config.js -newer web/dist/index.html 2>/dev/null)" ]; then
+	NEED_BUILD=1
+elif [ ! -d internal/web/dist/assets ] || [ -n "$(find web/dist -newer internal/web/dist/index.html 2>/dev/null)" ]; then
+	echo "==> 同步前端产物 web/dist -> internal/web/dist"
+	sync_web_dist
+fi
+if [ "$NEED_BUILD" -eq 1 ] && command -v npm >/dev/null 2>&1; then
 	echo "==> 构建前端"
 	(cd web && npm install --no-fund --no-audit && npm run build)
-	rm -rf internal/web/dist/assets
-	cp -r web/dist/* internal/web/dist/
+	sync_web_dist
 fi
 
 LDFLAGS="-s -w -X main.Version=$VERSION"

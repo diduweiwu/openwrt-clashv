@@ -44,6 +44,16 @@ if [ -n "$(lsof -nP -iTCP:9097 -sTCP:LISTEN 2>/dev/null)" ]; then
 	exit 1
 fi
 
+# go:embed 读的是 internal/web/dist：本地单独 npm run build 只更新 web/dist，
+# 不同步的话 9097 内嵌界面会一直是旧版（手机访问 9097 尤其容易踩到）。
+if [ -d web/dist/assets ] && { [ ! -d internal/web/dist/assets ] || [ -n "$(find web/dist -newer internal/web/dist/index.html 2>/dev/null)" ]; }; then
+	echo "==> 同步前端产物 web/dist -> internal/web/dist"
+	rm -rf internal/web/dist/assets
+	mkdir -p internal/web/dist
+	cp -r web/dist/* internal/web/dist/
+	touch internal/web/dist/index.html
+fi
+
 if [ "$BUILD" -eq 1 ]; then
 	echo "==> 构建后端 -> $BIN"
 	go build -trimpath -ldflags "-s -w -X main.Version=dev" -o "$BIN" ./cmd/clashv
