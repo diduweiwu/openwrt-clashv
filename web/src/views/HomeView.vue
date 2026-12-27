@@ -1604,12 +1604,18 @@ function currentOf(g) {
 .hero-card .hero-chip.muted { color: rgba(255, 255, 255, 0.78); }
 .hero-card .icon-btn { color: rgba(255, 255, 255, 0.85); }
 .hero-card .icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
+/* 版本 tag 与右侧模式/运行胶囊同尺寸：同样的内边距、字号与行高 */
 .hero-card :deep(.plugin-tag) {
   --n-color: rgba(255, 255, 255, 0.18) !important;
   --n-text-color: #fff !important;
+  height: auto;
+  padding: 6px 11px;
+  border: 1px solid transparent !important;
+  border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.18) !important;
   color: #fff !important;
-  border: none !important;
+  font-size: 12px;
+  line-height: normal;
 }
 .hero-card :deep(.plugin-tag .n-tag__content) { color: #fff !important; }
 .hero-card :deep(.plugin-tag .tag-refresh) { color: #fff !important; }
@@ -1664,7 +1670,7 @@ function currentOf(g) {
 
 /* hero 插件版本 tag：内容行内 flex 精确居中，右侧内嵌检查更新小钮 */
 .plugin-tag { white-space: nowrap; }
-.plugin-tag :deep(.n-tag__content) { display: inline-flex; align-items: center; gap: 4px; }
+.plugin-tag :deep(.n-tag__content) { display: inline-flex; align-items: center; gap: 6px; }
 .tag-refresh {
   display: inline-flex; align-items: center; justify-content: center;
   width: 14px; height: 14px; padding: 0;
@@ -1682,7 +1688,7 @@ function currentOf(g) {
 
 /* ---- 当前订阅 ---- */
 .sub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.profile-body { display: flex; align-items: center; gap: 22px; }
+.profile-body { display: flex; align-items: stretch; gap: 22px; }
 .profile-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .profile-name { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.35; word-break: break-all; }
 .url-box {
@@ -1723,7 +1729,8 @@ function currentOf(g) {
   font-size: 12.5px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.usage-ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
+/* 流量区随左侧两行内容拉伸，底部与元信息小卡对齐 */
+.usage-ring-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: none; }
 .usage-ring {
   width: 108px; height: 108px; border-radius: 50%;
   background: conic-gradient(var(--accent) calc(var(--p) * 1%), rgba(91, 107, 240, 0.14) 0);
@@ -1741,7 +1748,8 @@ function currentOf(g) {
 .usage-ring-inner span { font-size: 10.5px; color: var(--text-dim); margin-top: 3px; }
 .usage-text { font-size: 11px; color: var(--text-dim); text-align: center; }
 .usage-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1; gap: 8px;
   padding: 16px 18px; border-radius: 16px;
   background: var(--bg-card-2); border: 1px dashed var(--border);
   color: var(--text-dim); font-size: 12px;
@@ -1868,7 +1876,15 @@ html[data-theme='dark'] .meta-item .k > svg { background: rgba(255, 255, 255, 0.
   padding: 3px 9px; border-radius: 999px; background: var(--accent-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.g-arrow { color: var(--text-dim); font-size: 18px; flex: none; transition: transform 0.18s; }
+.g-arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; flex: none;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--text-dim); font-size: 16px; line-height: 1;
+  transition: transform 0.18s, color 0.18s, background 0.18s;
+}
+.grp-fold:hover .g-arrow { color: var(--accent); background: var(--accent-soft); }
 .g-arrow.open { transform: rotate(90deg); }
 .grp-body {
   display: grid;
@@ -2032,6 +2048,8 @@ html[data-theme='dark'] .cfg-edit.n-input { background: var(--bg); }
   .hero-title-dot { width: 14px; height: 14px; }
   .hero-topline { gap: 6px; }
   .hero-chip { font-size: 10.5px; padding: 4px 8px; gap: 4px; }
+  .hero-card :deep(.plugin-tag) { font-size: 10.5px; padding: 4px 8px; }
+  .hero-card :deep(.plugin-tag .n-tag__content) { gap: 4px; }
   .hero-chip svg { width: 11px; height: 11px; }
   .hero-chip.profile { display: none; }
   .hero-headline .hero-sub { display: none; }
