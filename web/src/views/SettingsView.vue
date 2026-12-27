@@ -8,6 +8,7 @@ import { glassEnabled, glassOpacity, glassMotion, glassLights } from '../glass.j
 import { luciTransparent, setLuciTransparent } from '../theme.js'
 import { menuMode } from '../menuMode.js'
 import AppIcon from '../components/AppIcon.vue'
+import ChoiceCards from '../components/ChoiceCards.vue'
 import HelpModal from '../components/HelpModal.vue'
 import UpdateModal from '../components/UpdateModal.vue'
 
@@ -848,6 +849,30 @@ const WEBDAV_DAY_OPTIONS = [
   { label: '周日', value: 0 },
 ]
 
+// 2~3 个选项的设置项用卡片式单选，替代下拉框
+const MENU_MODE_OPTIONS = [
+  { value: 'side', label: '左侧竖向菜单', desc: '导航固定在左侧，适合宽屏' },
+  { value: 'top', label: '顶部横向菜单', desc: '导航移到顶部，内容区更宽' },
+]
+const TUN_STACK_OPTIONS = [
+  { value: 'mixed', label: 'mixed', desc: 'TCP 走系统栈，UDP 走 gVisor（推荐）' },
+  { value: 'system', label: 'system', desc: '全部走系统栈，性能最好' },
+  { value: 'gvisor', label: 'gvisor', desc: '纯用户态，兼容性最好' },
+]
+const DNS_MODE_OPTIONS = [
+  { value: 'fake-ip', label: 'fake-ip', desc: '返回假 IP，命中快、兼容性好（推荐）' },
+  { value: 'redir-host', label: 'redir-host', desc: '返回真实 IP，个别设备更稳' },
+]
+const DNS_HIJACK_OPTIONS = [
+  { value: 'firewall', label: '防火墙转发', desc: '由防火墙把 DNS 请求转给内核' },
+  { value: 'dnsmasq', label: 'dnsmasq', desc: '接管 dnsmasq 的上游解析' },
+  { value: 'off', label: '禁用', desc: '不劫持 DNS，保留现有解析' },
+]
+const CORE_CHANNEL_OPTIONS = [
+  { value: 'release', label: '正式版 Release', desc: 'mihomo 稳定版本，日常使用推荐' },
+  { value: 'alpha', label: '抢先版 Alpha', desc: '跟随开发分支，新特性先到' },
+]
+
 const webdavTesting = ref(false)
 
 // 连接测试用表单当前值（未保存也能测），保存前先验证配置有效性
@@ -1053,7 +1078,10 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     <n-card>
       <div class="head-row">
         <div class="title-line">
-          <h2 class="page-title">设置</h2>
+          <h2 class="page-title page-title-with-ico">
+            <span class="card-title-ico"><AppIcon name="gear" :size="18" /></span>
+            <span>设置</span>
+          </h2>
           <span class="sub-note">保存后生效，涉及连接的改动会重启内核</span>
         </div>
         <n-tabs v-model:value="tab" type="segment" size="small" class="tabs">
@@ -1068,13 +1096,21 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
 
     <!-- 通用 -->
     <template v-if="tab === 'general'">
-      <n-card title="代理基础">
+      <n-card>
+        <template #header>
+          <div class="card-title">
+            <span class="card-title-ico"><AppIcon name="plug" :size="18" /></span>
+            <span>代理基础</span>
+          </div>
+        </template>
         <div class="rows">
           <div class="row">
             <div class="row-text">
               <span class="rt">混合代理端口<HelpModal v-bind="HELP.mixedPort" /></span>
             </div>
-            <n-input-number v-model:value="form.mixed_port" :min="1" :max="65535" class="num" />
+            <n-input-number v-model:value="form.mixed_port" :min="1" :max="65535" class="num">
+              <template #prefix><AppIcon class="ctl-ico" name="plug" :size="14" /></template>
+            </n-input-number>
           </div>
           <div class="row">
             <div class="row-text">
@@ -1086,7 +1122,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
                 type="password"
                 show-password-on="click"
                 placeholder="留空不启用"
-              />
+              >
+                <template #prefix><AppIcon class="ctl-ico" name="key" :size="14" /></template>
+              </n-input>
               <n-button title="随机生成 32 位令牌" @click="genToken">
                 <template #icon><AppIcon name="zap" :size="14" /></template>
               </n-button>
@@ -1105,23 +1143,27 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
             <div class="row-text">
               <span class="rt">下载加速前缀<HelpModal v-bind="HELP.downloadProxy" /></span>
             </div>
-            <n-input v-model:value="form.download_proxy" placeholder="https://gh-proxy.org" />
+            <n-input v-model:value="form.download_proxy" placeholder="https://gh-proxy.org">
+              <template #prefix><AppIcon class="ctl-ico" name="download" :size="14" /></template>
+            </n-input>
           </div>
         </div>
       </n-card>
 
       <!-- 界面显示：磨砂模糊（纯浏览器本地偏好，glass.js 持久化，不走后端设置/保存按钮） -->
-      <n-card v-if="tab === 'general'" title="界面显示">
+      <n-card v-if="tab === 'general'">
+        <template #header>
+          <div class="card-title">
+            <span class="card-title-ico ico-violet"><AppIcon name="palette" :size="18" /></span>
+            <span>界面显示</span>
+          </div>
+        </template>
         <div class="rows">
-          <div class="row">
+          <div class="row row-stack">
             <div class="row-text">
               <span class="rt">菜单模式<HelpModal v-bind="HELP.menuMode" /></span>
             </div>
-            <n-select
-              v-model:value="menuMode"
-              class="ctl"
-              :options="[{ value: 'side', label: '左侧竖向菜单' }, { value: 'top', label: '顶部横向菜单' }]"
-            />
+            <ChoiceCards v-model="menuMode" :options="MENU_MODE_OPTIONS" />
           </div>
           <div class="row">
             <div class="row-text">
@@ -1167,7 +1209,8 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     <n-card v-if="tab === 'subs'">
       <template #header>
         <div class="card-head">
-          <span>配置模板</span>
+          <span class="card-title-ico ico-orange"><AppIcon name="file-code" :size="18" /></span>
+          <span class="card-title-text">配置模板</span>
           <span class="card-sub">订阅页用「手动节点」添加时，节点注入模板的 proxies 段并替换 __ALL_PROXIES__；内置模板不可修改删除</span>
         </div>
       </template>
@@ -1204,7 +1247,13 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     </n-card>
 
     <!-- 网络：TUN 与 DNS 拆成两张卡，互不混淆 -->
-    <n-card v-if="tab === 'network'" title="TUN">
+    <n-card v-if="tab === 'network'">
+      <template #header>
+        <div class="card-title">
+          <span class="card-title-ico ico-green"><AppIcon name="network" :size="18" /></span>
+          <span>TUN</span>
+        </div>
+      </template>
       <div class="rows">
         <div class="row">
           <div class="row-text">
@@ -1212,11 +1261,11 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
           </div>
           <n-switch v-model:value="form.tun" />
         </div>
-        <div class="row" v-if="form.tun">
+        <div class="row row-stack" v-if="form.tun">
           <div class="row-text">
             <span class="rt">TUN 协议栈<HelpModal v-bind="HELP.tunStack" /></span>
           </div>
-          <n-select v-model:value="form.tun_stack" :options="[{ value: 'mixed', label: 'mixed' }, { value: 'system', label: 'system' }, { value: 'gvisor', label: 'gvisor' }]" class="ctl" />
+          <ChoiceCards v-model="form.tun_stack" :options="TUN_STACK_OPTIONS" />
         </div>
       </div>
     </n-card>
@@ -1225,7 +1274,8 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
       <!-- 副标题挂在标题里：提示用户保持默认，弱化显示不抢选项行 -->
       <template #header>
         <div class="card-head">
-          <span>DNS</span>
+          <span class="card-title-ico ico-blue"><AppIcon name="globe" :size="18" /></span>
+          <span class="card-title-text">DNS</span>
           <span class="card-sub">以下选项已按最常见的组网场景预设，保持默认即可稳定工作；确有需要再调整，保存后自动生效</span>
         </div>
       </template>
@@ -1236,25 +1286,17 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
           </div>
           <n-switch v-model:value="form.dns" />
         </div>
-        <div class="row" v-if="form.dns">
+        <div class="row row-stack" v-if="form.dns">
           <div class="row-text">
             <span class="rt">DNS 解析模式<HelpModal v-bind="HELP.dnsMode" /></span>
           </div>
-          <n-select
-            v-model:value="form.dns_mode"
-            :options="[{ value: 'fake-ip', label: 'fake-ip' }, { value: 'redir-host', label: 'redir-host' }]"
-            class="ctl"
-          />
+          <ChoiceCards v-model="form.dns_mode" :options="DNS_MODE_OPTIONS" />
         </div>
-        <div class="row" v-if="form.dns && store.status?.openwrt">
+        <div class="row row-stack" v-if="form.dns && store.status?.openwrt">
           <div class="row-text">
             <span class="rt">DNS 劫持模式<HelpModal v-bind="HELP.dnsHijack" /></span>
           </div>
-          <n-select
-            v-model:value="form.dns_hijack"
-            :options="[{ value: 'firewall', label: '防火墙转发' }, { value: 'dnsmasq', label: 'dnsmasq' }, { value: 'off', label: '禁用' }]"
-            class="ctl"
-          />
+          <ChoiceCards v-model="form.dns_hijack" :options="DNS_HIJACK_OPTIONS" />
         </div>
         <div class="row" v-if="form.dns">
           <div class="row-text">
@@ -1275,7 +1317,8 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     <n-card v-if="tab === 'network'">
       <template #header>
         <div class="card-head">
-          <span>断网自动重启</span>
+          <span class="card-title-ico ico-orange"><AppIcon name="restart" :size="18" /></span>
+          <span class="card-title-text">断网自动重启</span>
           <span class="card-sub">定时访问检测地址，内核运行中但访问不通时自动重启内核尝试恢复；首页可查看检测状态</span>
         </div>
       </template>
@@ -1296,7 +1339,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
               v-model:value="form.auto_reboot_url"
               placeholder="google.com"
               :disabled="!store.status?.running"
-            />
+            >
+              <template #prefix><AppIcon class="ctl-ico" name="link" :size="14" /></template>
+            </n-input>
             <n-button :loading="watchTesting" :disabled="!store.status?.running" @click="testWatchUrl">
               <template #icon><AppIcon name="zap" :size="13" /></template>检测
             </n-button>
@@ -1306,13 +1351,21 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
           <div class="row-text">
             <span class="rt">重启次数上限<HelpModal v-bind="HELP.autoRebootMax" /></span>
           </div>
-          <n-input-number v-model:value="form.auto_reboot_max" :min="1" :max="10" class="num" />
+          <n-input-number v-model:value="form.auto_reboot_max" :min="1" :max="10" class="num">
+            <template #prefix><AppIcon class="ctl-ico" name="restart" :size="14" /></template>
+          </n-input-number>
         </div>
       </div>
     </n-card>
 
     <!-- 内核 -->
-    <n-card v-if="tab === 'core'" title="内核（mihomo）">
+    <n-card v-if="tab === 'core'">
+      <template #header>
+        <div class="card-title">
+          <span class="card-title-ico ico-blue"><AppIcon name="cpu" :size="18" /></span>
+          <span>内核（mihomo）</span>
+        </div>
+      </template>
       <div class="rows">
         <div class="row">
           <div class="row-text">
@@ -1336,24 +1389,18 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
             {{ coreInfo.platform || '不支持自动下载' }}
           </span>
         </div>
-        <div class="row">
+        <div class="row row-stack">
           <div class="row-text">
             <span class="rt">内核渠道<HelpModal v-bind="HELP.coreChannel" /></span>
           </div>
-          <n-select
-            v-model:value="form.core_channel"
-            class="ctl"
-            :options="[
-              { value: 'release', label: '正式版 Release' },
-              { value: 'alpha', label: '抢先版 Alpha' },
-            ]"
-          />
+          <ChoiceCards v-model="form.core_channel" :options="CORE_CHANNEL_OPTIONS" />
         </div>
         <div class="row">
           <div class="row-text">
             <span class="rt">内存限制<HelpModal v-bind="HELP.memLimit" /></span>
           </div>
           <n-input-number v-model:value="form.core_mem_limit" :show-button="false" :min="0" :max="16384" class="num">
+            <template #prefix><AppIcon class="ctl-ico" name="database" :size="14" /></template>
             <template #suffix><span class="unit">MB</span></template>
           </n-input-number>
         </div>
@@ -1410,7 +1457,13 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     <input ref="coreFileInput" type="file" class="core-file" @change="onCoreFilePicked" />
 
     <!-- 插件 -->
-    <n-card v-if="tab === 'plugin'" title="ClashV 插件">
+    <n-card v-if="tab === 'plugin'">
+      <template #header>
+        <div class="card-title">
+          <span class="card-title-ico ico-violet"><AppIcon name="zap" :size="18" /></span>
+          <span>ClashV 插件</span>
+        </div>
+      </template>
       <div class="rows">
         <div class="row">
           <div class="row-text">
@@ -1422,7 +1475,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
           <div class="row-text">
             <span class="rt">在线仓库地址<HelpModal v-bind="HELP.pluginRepo" /></span>
           </div>
-          <n-input v-model:value="form.plugin_repo" placeholder="owner/repo" />
+          <n-input v-model:value="form.plugin_repo" placeholder="owner/repo">
+            <template #prefix><AppIcon class="ctl-ico" name="github" :size="14" /></template>
+          </n-input>
         </div>
         <div class="row">
           <div class="row-text">
@@ -1434,7 +1489,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
               type="password"
               show-password-on="click"
               placeholder="ghp_… / github_pat_…，留空不启用"
-            />
+            >
+              <template #prefix><AppIcon class="ctl-ico" name="key" :size="14" /></template>
+            </n-input>
             <n-button title="清空令牌" :disabled="!form.github_token" @click="form.github_token = ''">
               <template #icon><AppIcon name="trash" :size="14" /></template>
             </n-button>
@@ -1491,7 +1548,13 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     </n-card>
 
     <!-- 备份与恢复：全部可持久化状态打包为 zip，支持多份与恢复 -->
-    <n-card v-if="tab === 'plugin'" title="备份与恢复">
+    <n-card v-if="tab === 'plugin'">
+      <template #header>
+        <div class="card-title">
+          <span class="card-title-ico ico-green"><AppIcon name="save" :size="18" /></span>
+          <span>备份与恢复</span>
+        </div>
+      </template>
       <div class="rows">
         <div class="row">
           <div class="row-text">
@@ -1513,19 +1576,29 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
     </n-card>
 
     <!-- WebDAV 云备份：连接配置随底部保存提交；测试/定时/手动备份/列表为即时操作 -->
-    <n-card v-if="tab === 'plugin'" title="WebDAV 云备份">
+    <n-card v-if="tab === 'plugin'">
+      <template #header>
+        <div class="card-title">
+          <span class="card-title-ico ico-pink"><AppIcon name="database" :size="18" /></span>
+          <span>WebDAV 云备份</span>
+        </div>
+      </template>
       <div class="rows">
         <div class="row">
           <div class="row-text">
             <span class="rt">服务器地址<HelpModal v-bind="HELP.webdav" /></span>
           </div>
-          <n-input v-model:value="form.webdav_url" placeholder="https://dav.jianguoyun.com/dav/" />
+          <n-input v-model:value="form.webdav_url" placeholder="https://dav.jianguoyun.com/dav/">
+            <template #prefix><AppIcon class="ctl-ico" name="globe" :size="14" /></template>
+          </n-input>
         </div>
         <div class="row">
           <div class="row-text">
             <span class="rt">账号<HelpModal v-bind="HELP.webdav" /></span>
           </div>
-          <n-input v-model:value="form.webdav_user" placeholder="WebDAV 账号（如邮箱）" />
+          <n-input v-model:value="form.webdav_user" placeholder="WebDAV 账号（如邮箱）">
+            <template #prefix><AppIcon class="ctl-ico" name="user" :size="14" /></template>
+          </n-input>
         </div>
         <div class="row">
           <div class="row-text">
@@ -1537,7 +1610,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
               type="password"
               show-password-on="click"
               placeholder="密码 / 应用密码"
-            />
+            >
+              <template #prefix><AppIcon class="ctl-ico" name="key" :size="14" /></template>
+            </n-input>
             <n-button title="清空密码" :disabled="!form.webdav_pass" @click="form.webdav_pass = ''">
               <template #icon><AppIcon name="trash" :size="14" /></template>
             </n-button>
@@ -1547,7 +1622,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
           <div class="row-text">
             <span class="rt">备份目录<HelpModal v-bind="HELP.webdav" /></span>
           </div>
-          <n-input v-model:value="form.webdav_dir" placeholder="clashv-backups" />
+          <n-input v-model:value="form.webdav_dir" placeholder="clashv-backups">
+            <template #prefix><AppIcon class="ctl-ico" name="database" :size="14" /></template>
+          </n-input>
         </div>
         <div class="row">
           <div class="row-text">
@@ -1752,6 +1829,7 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
 
 <style scoped>
 .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.page-title-with-ico { display: flex; align-items: center; gap: 12px; }
 /* 说明文案：标题右侧同行小字副标题（与规则/日志/连接页 sub-note 同款）；
    18 字在 320 窄屏也放得下，加 nowrap 保证不折行 */
 .title-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -1760,32 +1838,106 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
    naive segment tab 默认左右 padding 为 0（设计上靠拉伸撑宽），收窄后必须补横向内边距否则文字挤在一起 */
 .tabs { width: fit-content; max-width: 100%; min-width: 0; }
 .tabs :deep(.n-tabs-tab) { padding: 6px 16px; }
-.rows { display: flex; flex-direction: column; }
-/* 卡片标题副行（DNS 卡的「保持默认」提示）：与标题同一行、基线对齐，窄屏放不下时自动换行 */
-.card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.card-head .card-sub { color: var(--text-dim); font-size: 12px; font-weight: 400; line-height: 1.5; }
-.row {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--border);
+/* 卡片标题左侧：按内容类型配的大号图标胶囊 */
+.card-title { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; }
+.card-title-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 12px; flex: none;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 6px 14px rgba(91, 107, 240, 0.24);
 }
-.row:last-child { border-bottom: none; }
-.row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rt { display: flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 500; }
-.rs { color: var(--text-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-/* 行尾输入类控件统一列宽：下拉/输入框左缘对齐成一条竖线（右缘本就贴行尾）；
-   按钮不参与拉宽，保持自然尺寸。变量挂在 .row 上，弹窗等区域的 btn-pair 不受影响 */
-.row { --ctl-w: 210px; }
-.row .ctl, .row > .n-input, .row .num { width: var(--ctl-w); }
+.card-title-ico.ico-green { background: linear-gradient(135deg, #3fb96f, #63d68d); box-shadow: 0 6px 14px rgba(63, 185, 111, 0.24); }
+.card-title-ico.ico-orange { background: linear-gradient(135deg, #e8a13c, #f3c06a); box-shadow: 0 6px 14px rgba(232, 161, 60, 0.24); }
+.card-title-ico.ico-pink { background: linear-gradient(135deg, #e05585, #f07aa0); box-shadow: 0 6px 14px rgba(224, 85, 133, 0.24); }
+.card-title-ico.ico-violet { background: linear-gradient(135deg, #7c5cf0, #a07aff); box-shadow: 0 6px 14px rgba(124, 92, 240, 0.24); }
+.card-title-ico.ico-blue { background: linear-gradient(135deg, #3f8cf0, #6ab0ff); box-shadow: 0 6px 14px rgba(63, 140, 240, 0.24); }
+.card-title-text { font-size: 16px; font-weight: 700; }
+.card-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.card-head .card-sub { color: var(--text-dim); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.row:hover {
+  border-color: rgba(91, 107, 240, 0.30);
+  box-shadow: 0 4px 12px rgba(31, 41, 78, 0.05);
+}
+html[data-theme='dark'] .row:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+.row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 0 1 auto; max-width: 46%; }
+/* 输入 / 单选 / 滑杆等表单行改成上下布局：标签在上，控件占满整行宽度 */
+.row:has(.n-input),
+.row:has(.n-input-number),
+.row:has(.n-base-selection),
+.row:has(.choice-cards),
+.row:has(.glass-ctl),
+.row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.row:has(.n-input) .row-text,
+.row:has(.n-input-number) .row-text,
+.row:has(.n-base-selection) .row-text,
+.row:has(.choice-cards) .row-text,
+.row:has(.glass-ctl) .row-text,
+.row-stack .row-text {
+  max-width: 100%;
+}
+.row:has(.n-input) .ctl,
+.row:has(.n-input) > .n-input,
+.row:has(.n-input-number) .num,
+.row:has(.n-base-selection) .ctl,
+.row:has(.choice-cards) .choice-cards,
+.row:has(.glass-ctl) .glass-ctl,
+.row-stack .ctl,
+.row-stack > .n-input,
+.row-stack .num,
+.row-stack .n-input-group,
+.row-stack .glass-ctl {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+/* 表单控件：统一浅底、圆角与聚焦光晕；带前缀图标的输入框图标着色 */
+.rows :deep(.n-input),
+.rows :deep(.n-input-number),
+.rows :deep(.n-base-selection) {
+  border-radius: 12px;
+}
+.rows :deep(.n-input:not(.n-input--disabled):focus-within),
+.rows :deep(.n-input-number:not(.n-input--disabled):focus-within),
+.rows :deep(.n-base-selection:focus-within) {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.rows :deep(.n-input-number .n-button) { color: var(--accent); }
+.ctl-ico { color: var(--accent); opacity: 0.9; width: 16px; height: 16px; }
+.rt { display: flex; align-items: center; gap: 5px; font-size: 14.5px; font-weight: 600; }
+.rs { color: var(--text-dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+/* 行尾输入类控件占满剩余宽度，不再固定成窄窄一列 */
+.row .ctl,
+.row > .n-input,
+.row .num,
+.row .n-input-group,
+.row .glass-ctl {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 220px;
+  max-width: none;
+}
 .btn-pair { display: flex; gap: 8px; flex: none; }
 .unit { color: var(--text-dim); font-size: 12.5px; }
 /* 当前版本行右侧：渠道标识 + 版本/状态文本 */
 .ver-side { display: flex; align-items: center; gap: 8px; flex: none; }
-/* 令牌行：组整体等宽，输入框填充组内剩余（旁边图标按钮保持自然宽度） */
-.row .n-input-group { width: var(--ctl-w); margin-left: auto; }
 .row .n-input-group > .n-input { flex: 1; min-width: 0; }
-/* 磨砂透明度：滑杆 + 当前值文本拼成一列等宽控件（与其他行控件右缘对齐） */
-.glass-ctl { display: flex; align-items: center; gap: 10px; width: var(--ctl-w); }
+/* 磨砂透明度：滑杆 + 当前值文本铺满剩余宽度 */
+.glass-ctl { display: flex; align-items: center; gap: 10px; }
 .glass-ctl .n-slider { flex: 1; min-width: 0; }
 .glass-val { flex: none; width: 36px; text-align: right; font-size: 12px; color: var(--text-dim); }
 .prog { width: 180px; flex-shrink: 0; }
@@ -1814,8 +1966,9 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
      同时收窄 tab 内边距，360px 手机 5 个 tab 刚好放得下、多数情况无需滑动 */
   .tabs { overflow-x: auto; }
   .tabs :deep(.n-tabs-tab) { padding: 6px 10px; }
-  .row { flex-wrap: wrap; }
-  .row .ctl, .row .num, .row > .n-input, .row .n-input-group, .row .glass-ctl { width: 100% !important; }
+  .row { flex-wrap: wrap; padding: 12px; gap: 12px; }
+  .rows > .row > .row-text { max-width: 100%; }
+  .row .ctl, .row .num, .row > .n-input, .row .n-input-group, .row .glass-ctl { width: 100% !important; min-width: 0; }
   .row > .n-switch { margin-left: auto; }
   .prog-side { width: 100%; }
   .prog { width: auto; flex: 1; }
@@ -1825,6 +1978,4 @@ const tplViewing = computed(() => !!tplEditing.value?.builtin)
   .save-bar .n-button { width: 100%; }
 }
 
-/* 设置卡标题区与内容区分隔线：与首页各卡片的虚线同风格（n-card 内部结构需 :deep 穿透） */
-:deep(.n-card-header) { border-bottom: 1px dashed var(--border); }
 </style>

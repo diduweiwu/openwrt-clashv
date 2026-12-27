@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NButton, NCard, NEmpty, NFlex, NInput, NModal, NProgress, NTag, NSwitch } from 'naive-ui'
 import { api } from '../api.js'
-import { store, toast, ask, fmtRate, fmtBytes, fmtRateParts, fmtBytesParts, fmtTime, tripTotals, resetTrip, delayColor } from '../store.js'
+import { store, toast, ask, fmtRate, fmtBytes, fmtRateParts, fmtBytesParts, fmtTime, fmtUptime, tripTotals, resetTrip, delayColor } from '../store.js'
 import { useGroupTest, GROUP_TYPES } from '../useGroupTest.js'
 import Sparkline from '../components/Sparkline.vue'
 import SubFormModal from '../components/SubFormModal.vue'
@@ -34,6 +34,10 @@ const selectableGroups = computed(() => groups.value.filter(g => g.type === 'Sel
 
 const status = computed(() => store.status)
 const traffic = computed(() => store.traffic)
+// 运行状态：on 运行中 / wait 启动中 / off 已停止（驱动 hero 配色与状态点）
+const runState = computed(() =>
+  status.value?.running ? 'on' : status.value?.starting ? 'wait' : 'off'
+)
 
 // ---- 断网守护（设置-网络里开启）：流量瓦片行展示检测状态，未启用不占位 ----
 const watchdog = computed(() => {
@@ -872,96 +876,103 @@ function currentOf(g) {
 </script>
 
 <template>
-  <div class="page">
-    <!-- 运行状态 -->
-    <n-card v-if="sectionVisible('status')" :style="secStyle('status')">
-      <n-flex vertical :size="16">
-        <!-- 运行状态与控制按钮同行（普通尺寸小按钮贴右），瓦片独占下一行 -->
-        <div class="hero-top">
-          <!-- 状态指示由侧栏 logo 行的状态点承担，这里只留文字；
-               内核/订阅未就位时提供初始化引导入口（与订阅卡空态同一入口） -->
-          <div class="run-badge">
-            <span class="run-text">{{ status?.running ? '运行中' : status?.starting ? '启动中…' : '已停止' }}</span>
+  <div class="page home-page">
+    <!-- 运行状态：大卡片 hero + 右侧圆形控制按钮（启动/停止 + 重启，同高 52px） -->
+    <n-card v-if="sectionVisible('status')" :style="secStyle('status')" class="home-card home-status hero-card" :class="runState">
+      <div class="hero">
+        <div class="hero-info">
+          <div class="hero-topline">
+            <!-- 当前服务的插件版本；tag 内循环图标点击检查更新，升级中换进度文案/迷你进度环 -->
+            <n-tag v-if="status?.plugin_version" size="small" round :bordered="false" type="info" class="plugin-tag" title="插件版本">
+              {{ pluginTagText }}
+              <button
+                class="tag-refresh"
+                :class="{ busy: pluginBusy && pluginPercent > 0 }"
+                :title="pluginBusy ? (pluginStageText || '插件升级中…') : '检查插件更新'"
+                :aria-label="pluginBusy ? (pluginStageText || '插件升级中') : '检查插件更新'"
+                :disabled="pluginBusy"
+                @click.stop="checkPluginUpdate"
+              >
+                <n-progress
+                  v-if="pluginBusy && pluginPercent > 0"
+                  class="tag-prog"
+                  type="circle"
+                  color="currentColor"
+                  :percentage="pluginPercent"
+                  :show-indicator="false"
+                  :stroke-width="24"
+                />
+                <AppIcon v-else name="refresh" :size="11" :class="{ spin: pluginChecking || pluginBusy }" />
+              </button>
+            </n-tag>
             <n-button v-if="wizardEntry" size="tiny" type="primary" secondary title="逐步下载内核、添加订阅并启动" @click="openWizard">
               <template #icon><AppIcon name="zap" :size="12" /></template>初始化
             </n-button>
+            <!-- 模式与运行状态放到顶部一排（手机端缩小，和插件版本/工具钮同一行） -->
+            <span class="hero-chip mode">
+              <AppIcon name="gear" :size="12" />{{ MODE_LABEL[status?.mode] || '规则' }}模式
+            </span>
+            <span v-if="status?.running" class="hero-chip state">
+              <AppIcon name="clock" :size="12" /><span class="state-prefix">已运行 </span>{{ fmtUptime(status.uptime) }}
+            </span>
+            <span v-else class="hero-chip state muted">
+              <AppIcon name="plug" :size="12" />内核未运行
+            </span>
           </div>
-          <!-- 当前服务的插件版本（/api/status 的 plugin_version；内核版本在下方瓦片里），
-               info 蓝区别于默认灰 tag；tag 内循环图标点击检查更新，有新版弹窗确认后直接升级。
-               升级中 tag 文本临时换成进度文案（下载中 xx% / 安装中…） -->
-          <n-tag v-if="status?.plugin_version" size="small" round :bordered="false" type="info" class="plugin-tag" title="插件版本">
-            {{ pluginTagText }}
-            <button
-              class="tag-refresh"
-              :class="{ busy: pluginBusy && pluginPercent > 0 }"
-              :title="pluginBusy ? (pluginStageText || '插件升级中…') : '检查插件更新'"
-              :aria-label="pluginBusy ? (pluginStageText || '插件升级中') : '检查插件更新'"
-              :disabled="pluginBusy"
-              @click.stop="checkPluginUpdate"
-            >
-              <!-- 升级中把转圈图标换成迷你圆形进度条（下载百分比；未知总量保持转圈） -->
-              <n-progress
-                v-if="pluginBusy && pluginPercent > 0"
-                class="tag-prog"
-                type="circle"
-                color="currentColor"
-                :percentage="pluginPercent"
-                :show-indicator="false"
-                :stroke-width="24"
-              />
-              <AppIcon v-else name="refresh" :size="11" :class="{ spin: pluginChecking || pluginBusy }" />
-            </button>
-          </n-tag>
-          <!-- 出口 IP 与行内工具区：直连/代理徽标 + 更多详情 + IP 显隐 + 卡片布局入口。
-               收进同一个可换行容器，窄屏整组一起流动不散落；布局按钮常驻（不依赖运行态），
-               紧跟在 IP 眼睛后面 -->
-          <!-- 卡片布局入口：紧跟版本号之后，常驻显示 -->
-          <n-button
-            quaternary size="tiny" class="ip-eye"
-            title="卡片布局：调整顺序与显隐"
-            @click="showLayout = true"
-          >
-            <AppIcon name="layers" :size="14" />
-          </n-button>
-          <!-- GitHub 仓库入口：布局按钮右侧，新标签打开项目主页（noopener 断开 opener） -->
-          <n-button
-            quaternary size="tiny" class="ip-eye"
-            title="GitHub 仓库"
-            @click="openGitHub"
-          >
-            <AppIcon name="github" :size="14" />
-          </n-button>
-          <n-flex class="hero-actions" :size="10">
-            <!-- 启动/停止同一个按钮：停止态主色「启动」，运行态实心红「停止」；主操作排在重启前面 -->
-            <n-button
-              :type="status?.running ? 'error' : 'primary'"
-              :title="status?.running ? '停止内核' : '启动内核'"
-              :loading="busy === 'start' || busy === 'stop'"
-              :disabled="busy === 'restart'"
-              @click="coreAction(status?.running ? 'stop' : 'start')"
-            >
-              <template #icon>
-                <AppIcon v-if="!status?.running" name="play" :size="14" />
-                <AppIcon v-else name="stop" :size="14" :stroke-width="2.4" />
-              </template>{{ status?.running ? '停止' : '启动' }}
-            </n-button>
-            <n-button
-              title="重启内核"
-              :loading="busy === 'restart'" :disabled="!status?.running || busy !== ''" @click="coreAction('restart')"
-            >
-              <template #icon><AppIcon name="restart" :size="14" /></template>重启
-            </n-button>
-          </n-flex>
+          <div class="hero-headline">
+            <div class="hero-title-row">
+              <div class="hero-title" :class="runState">
+                <span class="hero-title-dot"></span>
+                <span>{{ status?.running ? '代理正在运行' : status?.starting ? '正在启动内核…' : '代理已停止' }}</span>
+              </div>
+              <!-- 布局 / GitHub 工具钮跟在代理标题后面 -->
+              <div class="hero-title-actions">
+                <n-button quaternary size="tiny" class="icon-btn" title="卡片布局：调整顺序与显隐" @click="showLayout = true">
+                  <AppIcon name="layers" :size="15" />
+                </n-button>
+                <n-button quaternary size="tiny" class="icon-btn" title="GitHub 仓库" @click="openGitHub">
+                  <AppIcon name="github" :size="15" />
+                </n-button>
+              </div>
+            </div>
+            <div v-if="status?.profile" class="hero-sub">
+              <span class="hero-chip profile">
+                <AppIcon name="file-text" :size="12" />{{ status.profile }}
+              </span>
+            </div>
+          </div>
         </div>
-        <!-- 瓦片行已收进页面末尾的「IP 信息 / Clash 信息 / 系统信息」卡片 -->
-      </n-flex>
-
+        <!-- 圆形控制按钮：与相邻按钮同高（52px），主按钮随运行态切换启动/停止配色 -->
+        <div class="hero-actions">
+          <button
+            class="ctrl-btn ctrl-main"
+            :class="status?.running ? 'is-stop' : 'is-start'"
+            :title="status?.running ? '停止内核' : '启动内核'"
+            :aria-label="status?.running ? '停止内核' : '启动内核'"
+            :disabled="busy === 'restart' || busy === 'start' || busy === 'stop'"
+            @click="coreAction(status?.running ? 'stop' : 'start')"
+          >
+            <span v-if="busy === 'start' || busy === 'stop'" class="ctrl-spin"></span>
+            <AppIcon v-else name="power" :size="22" :stroke-width="2" />
+          </button>
+          <button
+            class="ctrl-btn ctrl-restart"
+            title="重启内核"
+            aria-label="重启内核"
+            :disabled="!status?.running || busy !== ''"
+            @click="coreAction('restart')"
+          >
+            <span v-if="busy === 'restart'" class="ctrl-spin"></span>
+            <AppIcon v-else name="restart" :size="20" :stroke-width="2.2" />
+          </button>
+        </div>
+      </div>
     </n-card>
 
-    <!-- 当前订阅：快捷瓦片已并入运行卡瓦片行，订阅卡独占一行 -->
-    <n-card v-if="sectionVisible('profile')" :style="secStyle('profile')">
+    <!-- 当前订阅：名称/链接 + 流量环 + 元信息小卡 -->
+    <n-card v-if="sectionVisible('profile')" :style="secStyle('profile')" class="home-card home-profile">
       <div class="sec-head">
-        <h3><AppIcon class="sec-ico" name="file-text" :size="15" />当前订阅</h3>
+        <h3><AppIcon class="sec-ico" name="file-text" :size="16" />当前订阅</h3>
         <div class="sub-actions">
           <n-button size="small" title="拉取当前订阅最新内容" :loading="subBusy" :disabled="!activeProfile" @click="refreshProfile">
             <template #icon><AppIcon name="refresh" :size="13" /></template>更新
@@ -984,31 +995,22 @@ function currentOf(g) {
           </n-button>
         </template>
       </n-empty>
-      <template v-else>
-        <!-- 订阅信息行：名称/链接（可隐藏）/更新时间/体积/到期，样式与信息卡行同款 -->
-        <div class="sub-rows">
-          <div class="srow">
-            <span class="sk">订阅名称</span>
-            <span class="sv">{{ status.profile }}</span>
-          </div>
-          <div class="srow">
-            <span class="sk">订阅链接</span>
-            <span class="sv sub-url-cell">
-              <button v-if="showSubUrl && activeProfile?.url" class="sub-url mono" title="点击复制订阅链接" @click="copySubUrl">
-                {{ activeProfile.url }}
-              </button>
-              <span v-else-if="!activeProfile?.url" class="sv dim">手动节点（无订阅链接）</span>
-              <span v-else class="sv dim">••••••••••••</span>
-              <button
-                v-if="activeProfile?.url"
-                class="sub-eye"
-                title="复制订阅链接"
-                @click="copySubUrl"
-              >
+      <div v-else class="profile-body">
+        <div class="profile-info">
+          <div class="profile-name">{{ status.profile }}</div>
+          <!-- 订阅链接：可点击复制；显隐开关保留原有「打码但不消失」的遮罩语义 -->
+          <div class="url-box">
+            <button
+              v-if="showSubUrl && activeProfile?.url"
+              class="sub-url mono" title="点击复制订阅链接" @click="copySubUrl"
+            >{{ activeProfile.url }}</button>
+            <span v-else-if="!activeProfile?.url" class="dim">手动节点（无订阅链接）</span>
+            <span v-else class="dim">••••••••••••</span>
+            <span v-if="activeProfile?.url" class="url-actions">
+              <button class="sub-eye" title="复制订阅链接" @click="copySubUrl">
                 <AppIcon name="copy" :size="12" />
               </button>
               <button
-                v-if="activeProfile?.url"
                 class="sub-eye"
                 :title="showSubUrl ? '隐藏订阅链接' : '显示订阅链接'"
                 @click="showSubUrl = !showSubUrl"
@@ -1017,44 +1019,49 @@ function currentOf(g) {
               </button>
             </span>
           </div>
-          <div class="srow">
-            <span class="sk">更新时间</span>
-            <span class="sv">{{ activeProfile?.updated_at ? fmtTime(activeProfile.updated_at) : '—' }}</span>
-          </div>
-          <div class="srow">
-            <span class="sk">配置体积</span>
-            <span class="sv mono">{{ activeProfile?.size ? fmtBytes(activeProfile.size) : '—' }}</span>
-          </div>
-          <div v-if="subExpire" class="srow">
-            <span class="sk">到期时间</span>
-            <span class="sv mono">{{ subExpire }}</span>
+          <div class="meta-grid">
+            <div class="meta-tile">
+              <span>更新时间</span>
+              <b>{{ activeProfile?.updated_at ? fmtTime(activeProfile.updated_at) : '—' }}</b>
+            </div>
+            <div class="meta-tile">
+              <span>配置体积</span>
+              <b class="mono">{{ activeProfile?.size ? fmtBytes(activeProfile.size) : '—' }}</b>
+            </div>
+            <div v-if="subExpire" class="meta-tile">
+              <span>到期时间</span>
+              <b class="mono">{{ subExpire }}</b>
+            </div>
           </div>
         </div>
-        <div v-if="subTraffic" class="sub-traffic">
-          <n-progress
-            class="sub-bar"
-            type="line"
-            :percentage="subTraffic.percent"
-            :show-indicator="false"
-            :height="6"
-            border-radius="3px"
-          />
-          <span class="mono page-sub">
-            已用 {{ fmtBytes(subTraffic.used) }} / {{ fmtBytes(subTraffic.total) }}（{{ Math.round(subTraffic.percent) }}%）
-          </span>
+        <!-- 订阅流量：conic-gradient 圆环（机场未提供 total 时退回文字提示） -->
+        <div v-if="subTraffic" class="usage-ring-wrap">
+          <div class="usage-ring" :style="{ '--p': subTraffic.percent }">
+            <div class="usage-ring-inner">
+              <b>{{ Math.round(subTraffic.percent) }}<em>%</em></b>
+              <span>已用</span>
+            </div>
+          </div>
+          <span class="usage-text mono">{{ fmtBytes(subTraffic.used) }} / {{ fmtBytes(subTraffic.total) }}</span>
         </div>
-      </template>
+        <div v-else class="usage-ring-wrap empty">
+          <div class="usage-empty">
+            <AppIcon name="activity" :size="18" />
+            <span>机场未提供流量信息</span>
+          </div>
+        </div>
+      </div>
     </n-card>
 
-    <!-- 流量 -->
-    <n-card v-if="sectionVisible('traffic')" :style="secStyle('traffic')">
-      <div class="traffic-head">
-        <h3><AppIcon class="sec-ico" name="activity" :size="15" />实时信息</h3>
+    <!-- 流量：指标瓦片 + 独立图表面板 -->
+    <n-card v-if="sectionVisible('traffic')" :style="secStyle('traffic')" class="home-card home-traffic">
+      <div class="sec-head">
+        <h3><AppIcon class="sec-ico" name="activity" :size="16" />实时信息</h3>
         <n-button
           class="trip-reset" quaternary size="small"
           title="重置里程：丢弃当前累计，从零重新统计" @click="onTripReset"
         >
-          <template #icon><AppIcon name="restart" :size="15" /></template>重置
+          <template #icon><AppIcon name="restart" :size="14" /></template>重置
         </n-button>
       </div>
       <!-- 指标做成小卡片瓦片：图标 + 标签在上、数值在下；连接/CPU/内存移至侧栏底部 -->
@@ -1116,16 +1123,24 @@ function currentOf(g) {
           </span>
         </div>
       </div>
-      <!-- 曲线与上方指标瓦片之间：留白 + 虚线分隔（沿用订阅卡片的 dashed 分隔风格），让图表区视觉独立 -->
-      <div class="chart-gap"></div>
-      <Sparkline v-if="status?.running" :series="store.history" :height="170" />
-      <n-empty v-else description="内核未运行" style="padding: 40px 0" />
+      <!-- 独立图表面板：浅底圆角，图例与标题常驻；内核未运行时给空态 -->
+      <div class="chart-panel">
+        <div class="chart-head">
+          <span class="chart-title">最近 10 分钟</span>
+          <div class="chart-legend">
+            <span class="lg up"><i></i>上传</span>
+            <span class="lg down"><i></i>下载</span>
+          </div>
+        </div>
+        <Sparkline v-if="status?.running" :series="store.history" :height="170" />
+        <n-empty v-else description="内核未运行" style="padding: 34px 0" />
+      </div>
     </n-card>
 
     <!-- 切换节点：分组手风琴，默认全展开；容器限高，超出出现竖向滚动 -->
-    <n-card v-if="sectionVisible('nodes')" :style="secStyle('nodes')">
+    <n-card v-if="sectionVisible('nodes')" :style="secStyle('nodes')" class="home-card home-nodes">
       <div class="sec-head">
-        <h3><AppIcon class="sec-ico" name="shuffle" :size="15" />切换节点</h3>
+        <h3><AppIcon class="sec-ico" name="shuffle" :size="16" />切换节点</h3>
         <span class="page-sub">点击节点确认后切换 · 点击分组标题可折叠</span>
       </div>
       <n-empty v-if="!status?.running" description="内核未运行，启动后可切换节点" />
@@ -1165,6 +1180,7 @@ function currentOf(g) {
                   {{ delayOf(node) > 0 ? delayOf(node) + 'ms' : '' }}
                 </span>
               </span>
+              <span v-if="node === currentOf(g)" class="n-check"><AppIcon name="check" :size="11" :stroke-width="2.6" /></span>
             </button>
           </div>
         </div>
@@ -1174,10 +1190,10 @@ function currentOf(g) {
     <!-- 页面末尾：解锁测试独占一行，IP 信息 / Clash 信息 / 系统信息三卡一行（等高，窄屏单列） -->
     <!-- UnlockPanel 是多根组件（卡片+弹窗），Vue 不对多根组件做 attrs 透传，
          order/v-if 必须套在外层 div 上，否则排序样式会静默失效（曾致解锁测试跑到最前） -->
-    <div v-if="sectionVisible('unlock')" :style="secStyle('unlock')">
+    <div v-if="sectionVisible('unlock')" :style="secStyle('unlock')" class="home-cell home-unlock">
       <UnlockPanel />
     </div>
-    <div v-if="sectionVisible('info')" class="home-grid3" :style="secStyle('info')">
+    <div v-if="sectionVisible('info')" class="home-cell home-grid3 home-info" :style="secStyle('info')">
       <HomeInfoCards
         :core-busy="coreUpgrading" :core-percent="corePercent" :core-stage="coreStageText"
         @check-core="checkCoreUpdate" @open-tun="openTun" @open-dns="openDns"
@@ -1497,112 +1513,156 @@ function currentOf(g) {
 </template>
 
 <style scoped>
-.run-badge { display: flex; align-items: center; gap: 10px; flex: none; }
-.run-text { font-size: 21px; font-weight: 700; white-space: nowrap; }
-/* 状态项做成小卡片瓦片：浅底圆角，标签在上、值在下；min-width 归零让 7 列网格能均匀收缩 */
-.meta-item {
-  display: flex; flex-direction: column; gap: 4px;
-  background: var(--bg-card-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 9px 12px 10px;
-  min-width: 0;
+/* ---- 首页 dashboard：沿用原来的单列纵向排布，每个区块独占一整行，不并排挤压 ---- */
+.home-page { gap: 20px; }
+.home-card { border-radius: 24px; }
+.home-cell { min-width: 0; }
+.home-cell > .n-card { height: 100%; }
+/* 各内容卡统一使用主题卡片底色（白），不再叠加淡蓝/淡绿渐变，
+   保证卡片底色与页面底色、卡片之间的间隙观感统一；层次由卡头容器与内嵌面板体现 */
+.home-profile,
+.home-nodes {
+  background-color: var(--bg-card);
 }
-/* 四色淡彩底（色值见 style.css --tile-*）：相邻瓦片不同色便于区分，透明度极低保持清淡 */
-.meta-item.tint-a { background: var(--tile-a); }
-.meta-item.tint-b { background: var(--tile-b); }
-.meta-item.tint-c { background: var(--tile-c); }
-.meta-item.tint-d { background: var(--tile-d); }
-/* 悬浮光晕：瓦片按自己的 tint 色发光 + 轻微上浮，指示当前悬停位置；触屏无 hover 不受影响。
-   双层阴影：近处定形 + 大半径弥散光（深色背景上彩光衰减快，弥散层补「发光」感）。
-   过渡 0.35s easeOutCubic：出现渐亮、移开渐隐，避免光晕瞬现瞬失的生硬感 */
-.meta-item {
-  transition: box-shadow 0.35s cubic-bezier(0.33, 1, 0.68, 1),
-    transform 0.35s cubic-bezier(0.33, 1, 0.68, 1),
-    border-color 0.35s cubic-bezier(0.33, 1, 0.68, 1);
-}
-.meta-item:hover { transform: translateY(-1px); }
-.meta-item.tint-a:hover { border-color: rgba(91, 107, 240, 0.5); box-shadow: 0 4px 14px rgba(91, 107, 240, 0.35), 0 0 26px rgba(91, 107, 240, 0.25); }
-.meta-item.tint-b:hover { border-color: rgba(63, 185, 111, 0.5); box-shadow: 0 4px 14px rgba(63, 185, 111, 0.32), 0 0 26px rgba(63, 185, 111, 0.22); }
-.meta-item.tint-c:hover { border-color: rgba(232, 161, 60, 0.52); box-shadow: 0 4px 14px rgba(232, 161, 60, 0.32), 0 0 26px rgba(232, 161, 60, 0.22); }
-.meta-item.tint-d:hover { border-color: rgba(224, 85, 133, 0.5); box-shadow: 0 4px 14px rgba(224, 85, 133, 0.3), 0 0 26px rgba(224, 85, 133, 0.2); }
-/* 无 tint 的瓦片（理论上首页都有 tint，此处兜底用主题色光晕） */
-.meta-item:hover:not(.tint-a):not(.tint-b):not(.tint-c):not(.tint-d) {
-  border-color: rgba(91, 107, 240, 0.4);
-  box-shadow: 0 4px 18px var(--accent-soft);
-}
-.meta-item .k { display: flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 11.5px; }
 
-/* 出站模式 / DNS 弹窗的选项卡片 */
-.mode-body { display: flex; flex-direction: column; gap: 8px; }
-.mode-row {
-  display: flex; flex-direction: column; gap: 3px;
-  text-align: left;
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--bg-card-2);
-  border: 1.5px solid var(--border);
-  cursor: pointer; font: inherit; color: inherit;
+/* ---- Hero：渐变主视觉 + 白色文字 + 圆形控制按钮 ---- */
+#app .hero-card {
+  color: #fff;
+  border: none;
+  background:
+    radial-gradient(circle at 86% 16%, rgba(255, 255, 255, 0.20), transparent 34%),
+    radial-gradient(circle at 8% 110%, rgba(255, 255, 255, 0.10), transparent 38%),
+    linear-gradient(135deg, #4a5ae6 0%, #6675ff 54%, #8b6bff 100%);
+  box-shadow: 0 6px 16px rgba(91, 107, 240, 0.18);
 }
-.mode-row:disabled { opacity: 0.55; cursor: default; }
-.mode-row.sel { border-color: var(--accent); background: var(--accent-soft); }
-.mode-row .m-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
-.mode-row .m-desc { color: var(--text-dim); font-size: 12px; }
-.m-busy { color: var(--text-dim); font-size: 11.5px; font-weight: 400; }
-.dns-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--bg-card-2);
-  border: 1.5px solid var(--border);
+#app .hero-card.off {
+  background:
+    radial-gradient(circle at 86% 16%, rgba(255, 255, 255, 0.12), transparent 34%),
+    radial-gradient(circle at 8% 110%, rgba(255, 255, 255, 0.06), transparent 38%),
+    linear-gradient(135deg, #2b3352 0%, #3a456e 58%, #4a3d7a 100%);
+  box-shadow: 0 6px 16px rgba(32, 38, 66, 0.18);
 }
-.dns-row .dns-text { display: flex; flex-direction: column; gap: 3px; }
-.mode-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+#app .hero-card.wait {
+  background:
+    radial-gradient(circle at 86% 16%, rgba(255, 255, 255, 0.18), transparent 34%),
+    linear-gradient(135deg, #d9822b 0%, #f0a43c 55%, #f6b85c 100%);
+  box-shadow: 0 6px 16px rgba(232, 161, 60, 0.18);
+}
+#app .hero-card:hover {
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(91, 107, 240, 0.24);
+}
+#app .hero-card.off:hover { box-shadow: 0 8px 20px rgba(32, 38, 66, 0.22); }
+#app .hero-card.wait:hover { box-shadow: 0 8px 20px rgba(232, 161, 60, 0.22); }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.hero-info { flex: 1; min-width: 0; }
+.hero-topline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+/* 状态标识直接放大到标题位置：不再单独显示顶部小胶囊 */
+.hero-headline { display: block; }
+.hero-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hero-title-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.hero-title {
+  display: flex; align-items: center; gap: 13px;
+  font-size: 32px; font-weight: 800; letter-spacing: -0.03em;
+  line-height: 1.15; color: #fff;
+}
+.hero-title-dot {
+  width: 16px; height: 16px; border-radius: 50%; flex: none;
+  background: #7dffb0;
+  box-shadow: 0 0 0 7px rgba(125, 255, 176, 0.16);
+}
+.hero-title.off .hero-title-dot {
+  background: #ff9fa6;
+  box-shadow: 0 0 0 7px rgba(255, 159, 166, 0.15);
+}
+.hero-title.wait .hero-title-dot {
+  background: #ffe0a3;
+  box-shadow: 0 0 0 7px rgba(255, 224, 163, 0.16);
+  animation: hero-dot-blink 1s ease-in-out infinite;
+}
+.hero-title.on .hero-title-dot { animation: hero-dot-pulse 1.8s ease-in-out infinite; }
+@keyframes hero-dot-pulse { 50% { box-shadow: 0 0 0 10px rgba(125, 255, 176, 0.08); } }
+@keyframes hero-dot-blink { 50% { opacity: 0.35; } }
+.hero-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hero-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 100%; padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--bg-card-2); border: 1px solid var(--border);
+  color: var(--text-dim); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hero-chip.muted { color: var(--text-dim); }
+/* hero 内部的白字/半透明胶囊适配 */
+.hero-card .hero-chip {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.hero-card .hero-chip.muted { color: rgba(255, 255, 255, 0.78); }
+.hero-card .icon-btn { color: rgba(255, 255, 255, 0.85); }
+.hero-card .icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.hero-card :deep(.plugin-tag) {
+  --n-color: rgba(255, 255, 255, 0.18) !important;
+  --n-text-color: #fff !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+  border: none !important;
+}
+.hero-card :deep(.plugin-tag .n-tag__content) { color: #fff !important; }
+.hero-card :deep(.plugin-tag .tag-refresh) { color: #fff !important; }
+.hero-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+/* 圆形控制按钮：主按钮（启动/停止）与重启按钮同为 52px 高，移动端统一 48px */
+.ctrl-btn {
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 1px solid transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; font: inherit;
+  transition: transform 0.2s cubic-bezier(0.33, 1, 0.68, 1), box-shadow 0.2s, background 0.2s, opacity 0.2s;
+}
+.ctrl-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); }
+.ctrl-btn:active:not(:disabled) { transform: scale(0.96); }
+.ctrl-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ctrl-btn:disabled { cursor: default; opacity: 0.55; }
+.ctrl-main.is-start {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  box-shadow: 0 12px 24px rgba(91, 107, 240, 0.32);
+}
+.ctrl-main.is-stop {
+  background: linear-gradient(135deg, #f26a6a, #dd4f5f);
+  color: #fff;
+  box-shadow: 0 12px 24px rgba(224, 85, 85, 0.28);
+}
+.ctrl-restart { background: var(--bg-card-2); color: var(--text); border-color: var(--border); }
+/* hero 内的按钮改为白底/半透明白，和渐变主视觉形成对比 */
+.hero-card .ctrl-main.is-start {
+  background: #fff; color: var(--accent);
+  box-shadow: 0 12px 26px rgba(20, 26, 60, 0.22);
+}
+.hero-card .ctrl-main.is-stop {
+  background: #fff; color: #e05555;
+  box-shadow: 0 12px 26px rgba(20, 26, 60, 0.22);
+}
+.hero-card .ctrl-restart {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.30);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ctrl-spin {
+  width: 20px; height: 20px;
+  border: 2.5px solid currentColor; border-right-color: transparent;
+  border-radius: 50%;
+  animation: ctrl-spin 0.8s linear infinite;
+}
+@keyframes ctrl-spin { to { transform: rotate(360deg); } }
+.icon-btn { color: var(--text-dim); }
 
-/* 混合端口使用说明弹窗 */
-.help-body { display: flex; flex-direction: column; gap: 10px; }
-.help-endpoint {
-  align-self: center;
-  font-size: 20px; font-weight: 700;
-  color: var(--accent); background: var(--accent-soft);
-  border-radius: 10px; padding: 10px 18px;
-}
-.help-sub { color: var(--text-dim); font-size: 12.5px; text-align: center; }
-.help-sec {
-  display: flex; flex-direction: column; gap: 4px;
-  background: var(--bg-card-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-.h-os { font-weight: 600; font-size: 13px; }
-.h-steps { color: var(--text-dim); font-size: 12.5px; line-height: 1.6; }
-.help-note {
-  color: var(--text-dim); font-size: 12px; line-height: 1.7;
-  border-top: 1px dashed var(--border); padding-top: 10px;
-}
-.meta-item .v { font-size: 13.5px; font-weight: 600; }
-.meta-item .v.dim { color: var(--text-dim); font-weight: 500; }
-
-/* 标题行：标题居左、重置钮贴右；指标瓦片在标题下方独立成行 */
-.traffic-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0; border-bottom: 1px dashed var(--border); padding-bottom: 12px; }
-/* 瓦片行：5 列等宽网格（运行中五块瓦片恰好占满），每块都比旧 7 列方案宽约 40%；
-   断网守护开启时瓦片多一块，联动改 6 列保持等宽占满 */
-.traffic-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; align-items: stretch; margin: 12px 0 8px; }
-.traffic-nums.has-watchdog { grid-template-columns: repeat(6, 1fr); }
-/* 瓦片高度跟随最高者（出口 IP 组合瓦片三行）等高：grid stretch 自动对齐 */
-.traffic-nums .meta-item { height: auto; min-height: 69px; }
-.traffic-nums .meta-item .v { font-size: 22px; white-space: nowrap; }
-/* 瓦片数值的单位小一号：数值保持醒目，B/s、MB 等单位没必要同大 */
-.traffic-nums .meta-item .v-unit { font-style: normal; font-size: 15px; font-weight: 600; margin-left: 2px; opacity: 0.85; }
-.trip-reset { flex: none; margin-left: auto; }
-/* 流量曲线与上方指标瓦片的分隔：上下留白拉开距离 + 一条虚线（与订阅卡片分隔风格一致） */
-.chart-gap { margin: 16px 0 12px; border-top: 1px dashed var(--border); }
-
-/* 运行状态行：状态居左、控制按钮贴右；极窄/字体放大时不许文字断行，
-   真放不下让按钮组整体换行并继续贴右 */
-.hero-top { display: flex; align-items: center; gap: 12px; width: 100%; flex-wrap: wrap; }
-.hero-actions { margin-left: auto; flex-wrap: nowrap; }
-/* hero 插件版本 tag：tag 内容区改行内 flex 精确居中（默认 block 下按钮走 baseline
-   混排，文本与图标中心会有细微错位），右侧内嵌检查更新小钮 */
+/* hero 插件版本 tag：内容行内 flex 精确居中，右侧内嵌检查更新小钮 */
 .plugin-tag { white-space: nowrap; }
 .plugin-tag :deep(.n-tag__content) { display: inline-flex; align-items: center; gap: 4px; }
 .tag-refresh {
@@ -1614,86 +1674,141 @@ function currentOf(g) {
 }
 .tag-refresh:hover { opacity: 1; color: var(--accent); }
 .tag-refresh:disabled { cursor: default; opacity: 0.6; color: currentColor; }
-/* 检查/升级进行中的转圈（插件 tag 与内核瓦片的循环图标共用） */
 .spin { animation: tile-spin 0.9s linear infinite; }
 @keyframes tile-spin { to { transform: rotate(360deg); } }
-/* 升级中的迷你圆形进度条：顶替原图标位。naive-ui circle 默认 120px，
-   选择器带 .n-progress 拉高优先级盖掉默认宽度（scoped 与 cssr 注入顺序不保证）。
-   进度中按钮恢复不透明度：disabled 的 0.6 透明度会把弧线压得太淡 */
-.tag-refresh .tag-prog.n-progress.n-progress--circle {
-  width: 13px; height: 13px; display: block;
-}
+/* 升级中的迷你圆形进度条：盖掉 naive circle 默认 120px */
+.tag-refresh .tag-prog.n-progress.n-progress--circle { width: 13px; height: 13px; display: block; }
 .tag-refresh.busy:disabled { opacity: 1; }
-/* ---- 信息卡网格：IP 信息 / Clash 信息 / 系统信息三卡一行等高，窄屏转单列 ---- */
-.home-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
-/* 三卡等高：grid 拉伸 + 卡片占满网格区域高度 */
-.home-grid3 > .n-card { height: 100%; }
 
-/* ---- 卡片布局弹窗 ---- */
-.layout-body { display: flex; flex-direction: column; gap: 8px; }
-.layout-row {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px; border-radius: 10px;
+/* ---- 当前订阅 ---- */
+.sub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-body { display: flex; align-items: center; gap: 22px; }
+.profile-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.profile-name { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.35; word-break: break-all; }
+.url-box {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0; padding: 8px 10px;
+  border-radius: 12px;
   background: var(--bg-card-2); border: 1px solid var(--border);
-  cursor: grab;
 }
-.layout-row.dragging { opacity: 0.55; border-style: dashed; border-color: var(--accent); }
-/* 拖拽把手：桌面端显示；触屏用箭头（HTML5 拖拽不支持 touch） */
-.layout-grip {
+.sub-url {
+  flex: 1; min-width: 0; text-align: left;
+  background: transparent; border: none; cursor: pointer;
+  color: var(--accent); font-size: 12px; padding: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sub-url:hover { text-decoration: underline; }
+.url-box > .dim {
+  flex: 1; min-width: 0; font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.url-actions { display: inline-flex; gap: 2px; flex: none; }
+.sub-eye {
   display: inline-flex; align-items: center; justify-content: center;
-  color: var(--text-dim); opacity: 0.6; flex: none;
-  cursor: grab;
+  width: 24px; height: 24px; padding: 0; flex: none;
+  border: none; border-radius: 7px; background: transparent; cursor: pointer;
+  color: var(--text-dim); opacity: 0.7;
 }
-.layout-row:hover .layout-grip { opacity: 1; color: var(--accent); }
-.layout-ops { display: none; gap: 4px; flex: none; }
-@media (hover: none), (max-width: 760px) {
-  .layout-grip { display: none; }
-  .layout-row { cursor: default; }
-  .layout-ops { display: inline-flex; }
+.sub-eye:hover { opacity: 1; color: var(--accent); background: var(--hover); }
+.dim { color: var(--text-dim); font-weight: 500; }
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; }
+.meta-tile {
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 0; padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg-card-2); border: 1px solid var(--border);
 }
-.layout-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; padding: 0;
-  border: none; border-radius: 6px; background: transparent; cursor: pointer;
-  color: var(--text-dim);
+.meta-tile span { color: var(--text-dim); font-size: 11px; }
+.meta-tile b {
+  font-size: 12.5px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.layout-btn:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
-.layout-btn:disabled { opacity: 0.35; cursor: default; }
-.layout-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
-/* 固定显示区块（运行状态）的提示：占住开关的位置，dim 小字 */
-.layout-fixed { flex: none; color: var(--text-dim); font-size: 11px; opacity: 0.8; }
-/* 信息卡组的子卡开关：三等分列水平对齐，一行放不下才换行 */
-.layout-sub {
-  display: grid; grid-template-columns: repeat(3, max-content);
-  justify-content: start; gap: 8px 24px;
-  padding: 2px 12px 2px 46px;
+.usage-ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
+.usage-ring {
+  width: 108px; height: 108px; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), rgba(91, 107, 240, 0.14) 0);
+  display: grid; place-items: center;
 }
-@media (max-width: 460px) {
-  .layout-sub { grid-template-columns: repeat(2, max-content); }
+.usage-ring-inner {
+  width: 82px; height: 82px; border-radius: 50%;
+  background: var(--bg-card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: 1.1;
+  box-shadow: 0 4px 12px rgba(31, 41, 78, 0.06);
 }
-.layout-sub-item { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
-.layout-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.usage-ring-inner b { font-size: 24px; font-weight: 800; }
+.usage-ring-inner em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 1px; }
+.usage-ring-inner span { font-size: 10.5px; color: var(--text-dim); margin-top: 3px; }
+.usage-text { font-size: 11px; color: var(--text-dim); text-align: center; }
+.usage-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px 18px; border-radius: 16px;
+  background: var(--bg-card-2); border: 1px dashed var(--border);
+  color: var(--text-dim); font-size: 12px;
+}
+.usage-empty svg { color: var(--accent); }
+/* 空态收紧：未配置订阅 / 内核停止时不要留一大片空白 */
+.home-profile :deep(.n-empty),
+.home-nodes :deep(.n-empty) { padding: 18px 0; }
 
-/* ---- 出口 IP 内联区：两枚小徽标 + 更多按钮；hero-top 有 flex-wrap，窄屏自动换行 ---- */
-/* ---- 出口 IP 组合瓦片（实时信息卡内）：直连/代理各一行小字，右上工具区「更多」 ---- */
-/* 瓦片行定高 69px 装不下三行：组合瓦片放开高度，避免内容溢出；
- * 整行 5 列等宽（守护开启 6 列）下每块瓦片都已加宽，组合瓦片与其他瓦片同宽即可装下完整 IPv4 */
-.traffic-nums .ip-combo { height: auto; min-height: 69px; padding-left: 8px; padding-right: 8px; }
+/* ---- 实时流量 ---- */
+/* 指标瓦片保持一排：列数随瓦片数量自适应（停止时 IP 瓦片隐藏也不会留空列） */
+.traffic-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  margin: 4px 0 16px;
+  align-items: stretch;
+}
+.meta-item {
+  display: flex; flex-direction: column; gap: 9px;
+  min-width: 0; min-height: 100px;
+  padding: 14px 16px;
+  border-radius: 17px;
+  background: var(--bg-card-2);
+  border: 1px solid transparent;
+  transition: box-shadow 0.3s cubic-bezier(0.33, 1, 0.68, 1),
+    transform 0.3s cubic-bezier(0.33, 1, 0.68, 1),
+    border-color 0.3s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.meta-item.tint-a { background: var(--tile-a); }
+.meta-item.tint-b { background: var(--tile-b); }
+.meta-item.tint-c { background: var(--tile-c); }
+.meta-item.tint-d { background: var(--tile-d); }
+.meta-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(91, 107, 240, 0.30);
+  box-shadow: 0 10px 22px rgba(31, 41, 78, 0.08);
+}
+.meta-item .k { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 12.5px; font-weight: 500; }
+.meta-item .k > svg {
+  width: 14px; height: 14px; padding: 6px; box-sizing: content-box;
+  border-radius: 11px; background: rgba(255, 255, 255, 0.72);
+}
+html[data-theme='dark'] .meta-item .k > svg { background: rgba(255, 255, 255, 0.07); }
+.meta-item.tint-a .k > svg { color: var(--accent); }
+.meta-item.tint-b .k > svg { color: var(--green); }
+.meta-item.tint-c .k > svg { color: var(--orange); }
+.meta-item .v { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; }
+.meta-item .v-unit { font-style: normal; font-size: 15px; font-weight: 700; margin-left: 2px; opacity: 0.8; }
+/* 出口 IP 组合瓦片：桌面端与其他指标同处一行，两行 IP + 右上工具钮 */
+.traffic-nums .ip-combo { min-height: 88px; gap: 6px; padding-left: 10px; padding-right: 10px; }
+/* 中等桌面：6 块瓦片放不下一排时，让出口 IP 独占下一行，避免只剩它孤零零挂在右侧 */
+@media (min-width: 961px) and (max-width: 1165px) {
+  .traffic-nums .ip-combo { grid-column: 1 / -1; }
+}
 .ip-combo .k { white-space: nowrap; }
-/* 右上「更多」入口：纯图标小钮（tile-gear 同款交互，样式独立声明） */
 .ip-more {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; padding: 0;
-  border: none; border-radius: 5px;
+  width: 20px; height: 20px; padding: 0;
+  border: none; border-radius: 6px;
   background: transparent; cursor: pointer;
-  color: currentColor; opacity: 0.55;
+  color: currentColor; opacity: 0.6;
 }
-/* 两个图标钮右对齐：只有首个（更多详情）用 auto 推右，相邻钮紧贴留 3px 间距
- * （margin-left:auto 写在 .ip-more 上时两钮平分剩余空间，中间隔一大截） */
 .ip-combo .k .ip-more:first-of-type { margin-left: auto; }
-.ip-combo .k .ip-more + .ip-more { margin-left: 3px; }
+.ip-combo .k .ip-more + .ip-more { margin-left: 2px; }
 .ip-more:hover { opacity: 1; color: var(--accent); background: var(--hover); }
-.ip-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ip-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ip-row em {
   font-style: normal; flex: none;
   color: var(--text-dim); font-size: 11px; font-weight: 500;
@@ -1706,61 +1821,35 @@ function currentOf(g) {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .ip-row-v:hover { color: var(--accent); }
-/* 遮罩态（IP 已隐藏）：星号用 dim 色、不可点 */
 .ip-row-v:disabled { color: var(--text-dim); cursor: default; }
-.ip-eye { flex: none; color: var(--text-dim); }
+.trip-reset { flex: none; margin-left: auto; }
+/* 图表面板：浅底圆角，让曲线从指标瓦片中独立出来 */
+.chart-panel {
+  padding: 12px 14px 8px;
+  border-radius: 16px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+}
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+.chart-title { color: var(--text-dim); font-size: 12px; font-weight: 600; }
+.chart-legend { display: flex; align-items: center; gap: 12px; color: var(--text-dim); font-size: 11px; }
+.chart-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+.chart-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.chart-legend .up i { background: var(--green); }
+.chart-legend .down i { background: var(--accent); }
+.chart-panel :deep(.spark-wrap) { margin-top: 4px; }
 
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; border-bottom: 1px dashed var(--border); padding-bottom: 12px; }
-.sec-head h3 { font-size: 15px; }
-/* 大卡片标题图标：主题色，行内基线微调对齐文字（sec-head / traffic-head 通用） */
-.sec-ico { color: var(--accent); margin-right: 7px; vertical-align: -2px; }
-.sub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-/* 订阅信息行：与信息卡 ic-row 同款（标签居左、值贴右、虚线分隔） */
-.sub-rows { display: flex; flex-direction: column; }
-.srow {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 9px 2px;
-  border-top: 1px dashed var(--border);
-  min-width: 0;
-}
-.srow:first-child { border-top: none; }
-.srow .sk { color: var(--text-dim); font-size: 13px; flex: none; }
-.srow .sv { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srow .sv.dim, .sv.dim { color: var(--text-dim); font-weight: 500; }
-.sub-url-cell { display: inline-flex; align-items: center; gap: 6px; }
-/* 链接值可点击复制 */
-.sub-url {
-  font-size: 12.5px; font-weight: 500;
-  background: transparent; border: none; cursor: pointer;
-  color: var(--accent); padding: 2px 6px; border-radius: 6px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  max-width: 420px;
-}
-.sub-url:hover { background: var(--hover); }
-/* 显隐小眼睛 */
-.sub-eye {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; padding: 0; flex: none;
-  border: none; border-radius: 6px; background: transparent; cursor: pointer;
-  color: var(--text-dim); opacity: 0.6;
-}
-.sub-eye:hover { opacity: 1; color: var(--accent); background: var(--hover); }
-.sub-traffic { display: flex; align-items: center; gap: 12px; margin-top: 9px; flex-wrap: wrap; }
-.sub-bar { width: 260px; max-width: 50%; }
-.group-acc {
-  display: flex; flex-direction: column; gap: 10px;
-  max-height: 60vh; overflow-y: auto;
-}
-/* 组头容器：背景与 hover 留在容器上；内部拆折叠热区 + 测速钮两个并列元素 */
+/* ---- 切换节点 ---- */
+.group-acc { display: flex; flex-direction: column; gap: 12px; max-height: 62vh; overflow-y: auto; padding-right: 2px; }
 .grp-head {
   display: flex; align-items: center; gap: 8px;
-  width: 100%;
-  padding-right: 10px;
-  border-radius: 11px;
+  width: 100%; padding-right: 8px;
+  border-radius: 15px;
   background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s, background 0.2s;
 }
-.grp-head:hover { background: var(--hover); }
-/* 折叠热区：组头内除测速钮外的整行（button 内不能嵌 button，故拆开） */
+.grp-head:hover { border-color: rgba(91, 107, 240, 0.28); }
 .grp-fold {
   display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;
   padding: 12px 0 12px 14px;
@@ -1769,119 +1858,215 @@ function currentOf(g) {
 }
 .grp-test { flex: none; }
 .g-name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-count { color: var(--text-dim); font-size: 12px; flex: none; }
+.g-count {
+  flex: none; color: var(--text-dim); font-size: 11px;
+  padding: 3px 8px; border-radius: 999px; background: var(--hover);
+}
 .g-now {
-  color: var(--accent); font-size: 13px; max-width: 40%;
+  flex: none; max-width: 38%;
+  color: var(--accent); font-size: 11.5px; font-weight: 600;
+  padding: 3px 9px; border-radius: 999px; background: var(--accent-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.g-arrow { color: var(--text-dim); font-size: 18px; flex: none; transition: transform 0.15s; }
+.g-arrow { color: var(--text-dim); font-size: 18px; flex: none; transition: transform 0.18s; }
 .g-arrow.open { transform: rotate(90deg); }
-/* 节点卡片网格：随宽度自适应列数，卡片即点击目标；卡片结构与代理页一致（名称一行，类型+延迟一行） */
 .grp-body {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 9px;
-  padding: 8px 0 2px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 10px 0 4px;
 }
 .node-card {
+  position: relative;
   display: flex; flex-direction: column; gap: 7px;
-  text-align: left;
-  padding: 11px 12px;
-  border-radius: 11px;
+  min-width: 0; text-align: left;
+  padding: 12px 13px;
+  border-radius: 15px;
   background: var(--bg-card-2);
-  border: 1.5px solid transparent;
-  min-width: 0;
+  border: 1.5px solid var(--border);
   cursor: pointer; font: inherit; color: inherit;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
 }
-.node-card:hover { border-color: var(--accent); }
+.node-card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .node-card.on { border-color: var(--accent); background: var(--accent-soft); }
-.n-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node-card.on .n-name { padding-right: 20px; }
 .n-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.n-type { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
-.n-delay { font-size: 12px; flex: none; }
+.n-type {
+  color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.02em;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.n-delay {
+  flex: none; font-size: 11px; font-weight: 600; white-space: nowrap;
+  padding: 2px 7px; border-radius: 999px; background: var(--bg-card);
+}
+.n-check {
+  position: absolute; top: 9px; right: 9px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 
+/* ---- 信息卡网格：三卡一行，窄屏单列 ---- */
+.home-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.home-grid3 > .n-card { height: 100%; }
+
+/* ---- 卡片布局弹窗 ---- */
+.layout-body { display: flex; flex-direction: column; gap: 8px; }
+.layout-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 13px;
+  background: var(--bg-card-2); border: 1px solid var(--border);
+  cursor: grab;
+}
+.layout-row.dragging { opacity: 0.55; border-style: dashed; border-color: var(--accent); }
+.layout-grip { display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); opacity: 0.6; flex: none; cursor: grab; }
+.layout-row:hover .layout-grip { opacity: 1; color: var(--accent); }
+.layout-ops { display: none; gap: 4px; flex: none; }
+@media (hover: none), (max-width: 760px) {
+  .layout-grip { display: none; }
+  .layout-row { cursor: default; }
+  .layout-ops { display: inline-flex; }
+}
+.layout-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0;
+  border: none; border-radius: 7px; background: transparent; cursor: pointer;
+  color: var(--text-dim);
+}
+.layout-btn:hover:not(:disabled) { color: var(--accent); background: var(--hover); }
+.layout-btn:disabled { opacity: 0.35; cursor: default; }
+.layout-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.layout-fixed { flex: none; color: var(--text-dim); font-size: 11px; opacity: 0.8; }
+.layout-sub { display: grid; grid-template-columns: repeat(3, max-content); justify-content: start; gap: 8px 24px; padding: 2px 12px 2px 46px; }
+@media (max-width: 460px) { .layout-sub { grid-template-columns: repeat(2, max-content); } }
+.layout-sub-item { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
+.layout-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+
+/* ---- 切换订阅弹窗 ---- */
 .switch-body { display: flex; flex-direction: column; gap: 12px; }
-/* 固定高度（视口一半，矮窗口下保底 280px 防压扁），内容超出出垂直滚动条；
-   flex column 让空态/加载态用 margin:auto 垂直居中 */
 .switch-panel { height: 50vh; min-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
 .switch-list { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 .switch-row {
   display: flex; align-items: center; gap: 10px;
   width: 100%; text-align: left;
-  padding: 11px 14px; border-radius: 11px;
+  padding: 11px 14px; border-radius: 13px;
   background: var(--bg-card-2);
   border: 1.5px solid transparent;
   cursor: pointer; font: inherit; color: inherit;
 }
 .switch-row:hover { background: var(--hover); }
 .switch-row.sel { border-color: var(--accent); background: var(--accent-soft); }
-.s-name {
-  flex: 1; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-weight: 600; font-size: 13.5px;
+.s-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13.5px; }
+.switch-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* ---- 出站模式 / DNS / TUN 弹窗 ---- */
+.mode-body { display: flex; flex-direction: column; gap: 8px; }
+.mode-row {
+  display: flex; flex-direction: column; gap: 3px;
+  text-align: left;
+  padding: 11px 14px; border-radius: 14px;
+  background: var(--bg-card-2);
+  border: 1.5px solid var(--border);
+  cursor: pointer; font: inherit; color: inherit;
+  transition: border-color 0.2s, background 0.2s;
 }
-.switch-foot {
+.mode-row:hover:not(:disabled) { border-color: rgba(91, 107, 240, 0.35); }
+.mode-row:disabled { opacity: 0.55; cursor: default; }
+.mode-row.sel { border-color: var(--accent); background: var(--accent-soft); }
+.mode-row .m-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
+.mode-row .m-desc { color: var(--text-dim); font-size: 12px; }
+.m-busy { color: var(--text-dim); font-size: 11.5px; font-weight: 400; }
+.dns-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 14px; border-radius: 14px;
+  background: var(--bg-card-2);
+  border: 1.5px solid var(--border);
 }
+.dns-row .dns-text { display: flex; flex-direction: column; gap: 3px; }
+.mode-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+
+/* ---- 混合端口使用说明 ---- */
+.help-body { display: flex; flex-direction: column; gap: 10px; }
+.help-endpoint {
+  align-self: center;
+  font-size: 20px; font-weight: 700;
+  color: var(--accent); background: var(--accent-soft);
+  border-radius: 14px; padding: 10px 18px;
+}
+.help-sub { color: var(--text-dim); font-size: 12.5px; text-align: center; }
+.help-sec { display: flex; flex-direction: column; gap: 4px; background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 13px; padding: 11px 13px; }
+.h-os { font-weight: 600; font-size: 13px; }
+.h-steps { color: var(--text-dim); font-size: 12.5px; line-height: 1.65; }
+.help-note { color: var(--text-dim); font-size: 12px; line-height: 1.7; border-top: 1px dashed var(--border); padding-top: 10px; }
+
+/* ---- 配置查看/编辑弹窗 ---- */
 .cfg-view {
   margin: 0; padding: 14px;
   overflow: auto; max-height: 70vh;
   background: var(--bg-card-2);
-  border: 1px solid var(--border); border-radius: 10px;
+  border: 1px solid var(--border); border-radius: 13px;
   font-size: 12px; line-height: 1.6;
   white-space: pre; tab-size: 2;
 }
-.cfg-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-top: 10px;
-}
+.cfg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .cfg-foot .btn-row { display: flex; gap: 8px; flex: none; }
 .cfg-edit :deep(.n-input__textarea-el) { font-size: 12px; line-height: 1.6; tab-size: 2; }
-
-/* 全屏态：底部操作行钉底、查看 pre / 编辑框占满剩余空间（内容区转 flex 见下方全局块）。
-   只在全屏启用，避免影响常规态 naive 默认块级布局；铺满视口的 fixed/尺寸规则在全局块 */
 .cfg-full .cfg-view { flex: 1; max-height: none; }
 .cfg-full .cfg-foot { flex: none; margin-top: auto; padding-top: 10px; }
 .cfg-full .cfg-edit { flex: 1; }
-
-/* 编辑态底色与只读态区分：只读 pre 是 --bg-card-2 灰，与 naive inputColor（store.js）同值，
-   编辑框原本看起来和只读一样；这里浅色给白纸底、深色给比弹窗更深的凹陷底 */
 .cfg-edit.n-input { background: var(--bg-card); }
 html[data-theme='dark'] .cfg-edit.n-input { background: var(--bg); }
 
-/* ---- 手机/平板（≤960，覆盖平板竖屏+小窗）：瓦片与卡片改为可换行的窄列，避免挤压 ---- */
+/* ---- 平板 / 手机 ---- */
 @media (max-width: 960px) {
-  /* 信息卡网格窄屏转单列 */
-  /* 信息卡三卡一行窄屏转单列 */
   .home-grid3 { grid-template-columns: 1fr; }
-  /* 流量瓦片 2×2（has-watchdog 的桌面 6 列是双类、特异性更高，必须同选择器并列才能盖掉，
-     否则开断网守护时手机端仍 6 列等分挤成一条） */
-  .traffic-nums, .traffic-nums.has-watchdog { gap: 10px; grid-template-columns: repeat(2, 1fr); }
-  .traffic-nums .meta-item { height: auto; min-height: 62px; }
-  .traffic-nums .meta-item .v { font-size: 16px; }
-  .traffic-nums .meta-item .v-unit { font-size: 13px; }
-  .sub-bar { max-width: 100%; }
-  /* 窄屏组头放不下四段信息：当前节点与展开的节点卡高亮重复，藏掉保组名完整 */
-  .g-now { display: none; }
+  /* 窄屏指标改 2 列，出口 IP 独占整行（与旧版手机端一致） */
+  .traffic-nums,
+  .traffic-nums.has-watchdog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .traffic-nums .ip-combo { grid-column: 1 / -1; }
 }
-
-/* ---- 手机（≤760，与侧栏转顶栏同断点）：启动/停止 与 重启 换行到标题下方横排等宽铺满，
-     消除竖排贴右留下的整片空白；主操作在前排左 ---- */
 @media (max-width: 760px) {
-  .hero-actions { flex-direction: row !important; align-items: stretch; width: 100%; }
-  /* n-flex 子项间距是行内 margin，显式统一成横向 10px 并清掉竖排残留的纵向间距 */
-  .hero-actions :deep(.n-button) { margin-right: 10px !important; margin-bottom: 0 !important; flex: 1 1 0; }
-  .hero-actions :deep(.n-button:last-child) { margin-right: 0 !important; }
-  /* 当前订阅卡四个操作钮：响应式等分占满一行，窄屏不再换行 */
+  .hero-headline { display: block; }
+  .hero-title { font-size: 24px; }
+  .hero-title-dot { width: 14px; height: 14px; }
+  .hero-topline { gap: 6px; }
+  .hero-chip { font-size: 10.5px; padding: 4px 8px; gap: 4px; }
+  .hero-chip svg { width: 11px; height: 11px; }
+  .hero-chip.profile { display: none; }
+  .hero-headline .hero-sub { display: none; }
+  .state-prefix { display: none; }
+  .hero { gap: 16px; }
+  /* 手机端两个圆形操作按钮居中 */
+  .hero-actions { width: 100%; justify-content: center; }
+  .ctrl-btn { width: 48px; height: 48px; }
+  .ctrl-btn svg { width: 21px; height: 21px; }
+  .profile-body { flex-direction: column; align-items: stretch; gap: 16px; }
+  .usage-ring-wrap { flex-direction: row; justify-content: center; }
+  .usage-ring-wrap.empty { justify-content: stretch; }
+  .usage-ring { width: 92px; height: 92px; }
+  .usage-ring-inner { width: 70px; height: 70px; }
+  .usage-ring-inner b { font-size: 21px; }
+  .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 订阅卡四个操作钮：等分占满一行，窄屏不换行 */
   .sub-actions { flex: 1 1 100%; flex-wrap: nowrap; }
   .sub-actions :deep(.n-button) { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 12px; }
   .sub-actions :deep(.n-button__content) { gap: 4px; }
-  /* 图标与文字间距收紧：naive 图标是独立元素 .n-button__icon（content 的 gap 管不到），
-     默认 margin 6px 在等分窄钮里把文字挤到溢出；压到 2px 文字不再换行/截断 */
   .sub-actions :deep(.n-button__icon) { margin-right: 2px; }
-  /* 出口 IP 瓦片独占一整行：两列等分下瓦片太窄 IP 易截断（含守护开启的 6 列变体同名瓦片，
-     规则带 .traffic-nums 前缀统一覆盖）；独占后空间宽裕，字号保持 11px 与桌面一致 */
-  .traffic-nums .ip-combo { grid-column: 1 / -1; }
+  .traffic-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .meta-item { min-height: 86px; padding: 12px 14px; }
+  .meta-item .v { font-size: 22px; }
+  .meta-item .v-unit { font-size: 13px; }
+  .chart-panel { padding: 10px 10px 6px; }
+  .group-acc { max-height: none; overflow: visible; padding-right: 0; }
+  .g-now { display: none; }
+  .grp-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .node-card { padding: 11px 12px; }
+}
+@media (max-width: 420px) {
+  .hero-chip { font-size: 11px; padding: 5px 9px; }
+  .grp-body { grid-template-columns: 1fr; }
+  .meta-grid { grid-template-columns: 1fr; }
 }
 </style>
 

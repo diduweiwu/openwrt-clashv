@@ -87,7 +87,7 @@ if (window.self !== window.top) {
 // <html> 写了内联 style.background（优先级高于一切 CSS），这里切换主题必须
 // 同步更新它，否则 SPA 内切主题后页面背景仍停留在旧主题色——磨砂开启时
 // 半透明卡片叠在旧背景上会出现「灰卡 + 文字看不见」（内联样式永远赢过类规则）
-const BG_HEX = { dark: '#14161c', light: '#f3f4f8' }
+const BG_HEX = { dark: '#12141a', light: '#f2f4f9' }
 
 export function applyTheme() {
   resolvedTheme.value = themeMode.value === 'system'

@@ -34,8 +34,8 @@ export const naiveOverrides = computed(() => {
   return {
     common: {
       fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif",
-      borderRadius: '9px',
-      borderRadiusSmall: '7px',
+      borderRadius: '12px',
+      borderRadiusSmall: '10px',
       primaryColor: '#5b6bf0',
       primaryColorHover: '#6f7cf2',
       primaryColorPressed: '#4a59d6',
@@ -52,17 +52,25 @@ export const naiveOverrides = computed(() => {
       errorColorHover: '#e66e6e',
       errorColorPressed: '#cd4545',
       errorColorSuppl: '#e05555',
-      bodyColor: dark ? '#14161c' : '#f3f4f8',
-      cardColor: dark ? '#1e222c' : '#ffffff',
-      popoverColor: dark ? '#242938' : '#ffffff',
-      inputColor: dark ? '#242938' : '#f5f6fa',
-      actionColor: dark ? '#242938' : '#f5f6fa',
-      modalColor: dark ? '#1e222c' : '#ffffff',
-      // 描边/分隔线与 style.css 的 --border 保持一致：浅色 8% 太淡（直边几乎不可见），加深到 14%
-      borderColor: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(20, 22, 30, 0.14)',
-      dividerColor: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(20, 22, 30, 0.14)',
+      bodyColor: dark ? '#12141a' : '#f2f4f9',
+      cardColor: dark ? '#1b1f2a' : '#ffffff',
+      popoverColor: dark ? '#232837' : '#ffffff',
+      inputColor: dark ? '#232837' : '#ffffff',
+      actionColor: dark ? '#232837' : '#f6f7fb',
+      modalColor: dark ? '#1b1f2a' : '#ffffff',
+      // 描边/分隔线与 style.css 的 --border 保持一致
+      borderColor: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(24, 31, 52, 0.09)',
+      dividerColor: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(24, 31, 52, 0.09)',
     },
-    Card: { borderRadius: '14px', paddingMedium: '18px 20px' },
+    Card: { borderRadius: '20px', paddingMedium: '20px 22px' },
+    // 按钮统一胶囊化（参考图的 pill 按钮）；圆形按钮（circle）仍由 naive 自身 50% 圆角覆盖
+    Button: {
+      borderRadiusTiny: '999px',
+      borderRadiusSmall: '999px',
+      borderRadiusMedium: '999px',
+      borderRadiusLarge: '999px',
+    },
+    Modal: { boxShadow: '0 24px 60px rgba(20, 26, 50, 0.22)' },
     // segment 型 tab 的选中底色默认与输入框同色，深色下几乎看不见 → 用主题色胶囊
     ...(dark
       ? { Tabs: { tabColorSegment: '#5b6bf0', tabTextColorActiveSegment: '#ffffff' } }

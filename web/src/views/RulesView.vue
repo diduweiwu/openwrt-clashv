@@ -310,11 +310,10 @@ watch(
 .page-title { margin: 0 0 2px; font-size: 17px; }
 .pad :deep(.n-empty) { padding: 60px 0; }
 
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.sec-head h3 { font-size: 15px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.sec-head h3 { font-size: 16px; }
 /* 标题行内的说明副文案：小一号灰字跟在标题后同一行（自页头副标题挪来） */
 .sub-note { font-size: 11.5px; font-weight: 400; color: var(--text-dim); margin-left: 8px; }
-.sec-ico { color: var(--accent); margin-right: 7px; vertical-align: -2px; }
 .sec-side { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* 弹窗表单：标签在上、控件在下，底部实时预览合成结果 */

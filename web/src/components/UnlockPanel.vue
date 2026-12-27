@@ -111,7 +111,7 @@ const hint = computed(() => '经当前代理出口测试 · 2xx/3xx 视为支持
 <template>
   <n-card>
     <div class="sec-head">
-      <h3><AppIcon class="sec-ico" name="globe" :size="15" />解锁测试</h3>
+      <h3><AppIcon class="sec-ico" name="globe" :size="16" />解锁测试</h3>
       <div class="unlock-actions">
         <span class="page-sub">{{ hint }}</span>
         <n-button size="small" title="添加自定义测试网站" @click="openAdd">
@@ -178,25 +178,24 @@ const hint = computed(() => '经当前代理出口测试 · 2xx/3xx 视为支持
 </template>
 
 <style scoped>
-/* 卡片标题行与图标：与首页各卡片的 sec-head 同款（scoped 隔离，需在本组件重复声明） */
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; border-bottom: 1px dashed var(--border); padding-bottom: 12px; }
-.sec-head h3 { font-size: 15px; }
-.sec-ico { color: var(--accent); margin-right: 7px; vertical-align: -2px; }
+/* 卡片标题行与图标：sec-head / sec-ico 已由全局 style.css 提供 */
 .unlock-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* 站点瓦片网格：自适应列数，与切换节点卡片网格同规格 */
 .unlock-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 9px;
+  gap: 10px;
 }
 .u-item {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 7px;
+  min-width: 0;
+  padding: 12px 13px;
+  border-radius: 15px;
   background: var(--bg-card-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  min-width: 0;
+  transition: border-color 0.2s, transform 0.2s;
 }
+.u-item:hover { border-color: rgba(91, 107, 240, 0.28); transform: translateY(-1px); }
 .u-head { display: flex; align-items: center; gap: 6px; }
 .u-name {
   flex: 1; min-width: 0;
@@ -206,17 +205,15 @@ const hint = computed(() => '经当前代理出口测试 · 2xx/3xx 视为支持
 .u-ops { display: inline-flex; gap: 2px; flex: none; }
 .u-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; padding: 0;
-  border: none; border-radius: 5px;
+  width: 22px; height: 22px; padding: 0;
+  border: none; border-radius: 7px;
   background: transparent; cursor: pointer;
   color: var(--text-dim); opacity: 0.6;
 }
 .u-btn:hover { opacity: 1; color: var(--accent); background: var(--hover); }
 .u-btn.danger:hover { color: var(--red); }
 .u-btn:disabled { cursor: default; opacity: 0.6; color: var(--text-dim); }
-.u-status {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
+.u-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .u-code {
   flex: 1; min-width: 0; text-align: right;
   color: var(--text-dim); font-size: 11px;
@@ -224,11 +221,17 @@ const hint = computed(() => '经当前代理出口测试 · 2xx/3xx 视为支持
 }
 .u-foot {
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-  border-top: 1px dashed var(--border); padding-top: 6px;
+  border-top: 1px dashed var(--border); padding-top: 7px;
 }
 .u-time { color: var(--text-dim); font-size: 11px; flex: none; }
 .spin { animation: u-spin 0.9s linear infinite; }
 @keyframes u-spin { to { transform: rotate(360deg); } }
 .add-body { display: flex; flex-direction: column; gap: 10px; }
 .add-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+@media (max-width: 760px) {
+  .unlock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .unlock-grid { grid-template-columns: 1fr; }
+}
 </style>

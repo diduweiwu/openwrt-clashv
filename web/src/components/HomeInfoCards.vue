@@ -46,8 +46,10 @@ const pluginText = computed(() =>
   <!-- IP 信息 -->
   <n-card v-if="cardVisible('ip')">
     <div class="ic-head">
-      <span class="ic-chip chip-blue"><AppIcon name="globe" :size="16" /></span>
-      <h3>IP 信息</h3>
+      <div class="ic-title-tag">
+        <span class="ic-chip chip-blue"><AppIcon name="globe" :size="16" /></span>
+        <h3>IP 信息</h3>
+      </div>
       <button class="ic-refresh" :disabled="ipLoading" title="重新查询出口 IP" @click="loadIpInfo(status?.running, true)">
         <AppIcon name="refresh" :size="14" :class="{ spin: ipLoading }" />
       </button>
@@ -79,8 +81,10 @@ const pluginText = computed(() =>
   <!-- Clash 信息 -->
   <n-card v-if="cardVisible('clash')">
     <div class="ic-head">
-      <span class="ic-chip chip-orange"><AppIcon name="zap" :size="16" /></span>
-      <h3>Clash 信息</h3>
+      <div class="ic-title-tag">
+        <span class="ic-chip chip-orange"><AppIcon name="zap" :size="16" /></span>
+        <h3>Clash 信息</h3>
+      </div>
     </div>
     <div class="ic-rows">
       <div class="ic-row">
@@ -144,8 +148,10 @@ const pluginText = computed(() =>
   <!-- 系统信息 -->
   <n-card v-if="cardVisible('sys')">
     <div class="ic-head">
-      <span class="ic-chip chip-red"><AppIcon name="server" :size="16" /></span>
-      <h3>系统信息</h3>
+      <div class="ic-title-tag">
+        <span class="ic-chip chip-red"><AppIcon name="server" :size="16" /></span>
+        <h3>系统信息</h3>
+      </div>
     </div>
     <div class="ic-rows">
       <div class="ic-row">
@@ -177,35 +183,51 @@ const pluginText = computed(() =>
 </template>
 
 <style scoped>
-/* 标题行：彩色图标块 + 标题贴左、动作贴右（参考 Clash Verge 信息卡头） */
-.ic-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; border-bottom: 1px dashed var(--border); padding-bottom: 10px; }
-.ic-head h3 { font-size: 15px; }
+/* 标题 + 右侧动作整体装进大圆角容器 */
+.ic-head {
+  display: flex; align-items: center; gap: 11px;
+  min-height: 52px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 10px rgba(31, 41, 78, 0.04);
+}
+html[data-theme='dark'] .ic-head { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+.ic-title-tag { display: inline-flex; align-items: center; gap: 9px; min-height: 36px; }
+.ic-head h3 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; }
 .ic-chip {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 9px; flex: none;
+  width: 32px; height: 32px; border-radius: 11px; flex: none;
 }
 .chip-blue { background: var(--accent-soft); color: var(--accent); }
-.chip-orange { background: rgba(232, 161, 60, 0.16); color: var(--orange, #e8a13c); }
-.chip-red { background: rgba(224, 85, 133, 0.14); color: var(--red, #e05585); }
+.chip-orange { background: var(--orange-soft); color: var(--orange); }
+.chip-red { background: var(--red-soft); color: var(--red); }
 .ic-refresh {
   margin-left: auto;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; padding: 0;
-  border: none; border-radius: 7px; background: transparent; cursor: pointer;
+  width: 30px; height: 30px; padding: 0;
+  border: none; border-radius: 10px; background: transparent; cursor: pointer;
   color: var(--text-dim); opacity: 0.7;
+  transition: background 0.2s, color 0.2s, opacity 0.2s;
 }
 .ic-refresh:hover { opacity: 1; color: var(--accent); background: var(--hover); }
 .ic-refresh:disabled { cursor: default; opacity: 0.7; color: var(--text-dim); }
 
-/* 行：标签居左、值贴右，行间虚线分隔（与订阅/瓦片卡的 dashed 分隔同风格） */
+/* 行：标签居左、值贴右，行间虚线分隔 */
 .ic-rows { display: flex; flex-direction: column; }
 .ic-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 9px 2px;
-  border-top: 1px dashed var(--border);
   min-width: 0;
+  padding: 10px 4px;
+  margin: 0 -4px;
+  border-top: 1px dashed var(--border);
+  border-radius: 9px;
+  transition: background 0.18s;
 }
 .ic-row:first-child { border-top: none; }
+.ic-row:hover { background: var(--hover); }
 .ic-k { color: var(--text-dim); font-size: 13px; flex: none; }
 .ic-v { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ic-v.dim, .dim { color: var(--text-dim); font-weight: 500; }
@@ -213,21 +235,22 @@ const pluginText = computed(() =>
 .ic-ip {
   font-size: 13px; font-weight: 600;
   background: transparent; border: none; cursor: pointer;
-  color: var(--accent); padding: 2px 6px; border-radius: 6px;
+  color: var(--accent); padding: 3px 7px; border-radius: 8px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.ic-ip:hover { background: var(--hover); }
-/* 行尾小齿轮：与原瓦片 tile-gear 同款交互 */
+.ic-ip:hover { background: var(--accent-soft); }
+/* 行尾小齿轮 */
 .ic-gear {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; padding: 0;
-  border: none; border-radius: 6px; background: transparent; cursor: pointer;
+  width: 22px; height: 22px; padding: 0;
+  border: none; border-radius: 7px; background: transparent; cursor: pointer;
   color: currentColor; opacity: 0.5;
+  transition: background 0.18s, color 0.18s, opacity 0.18s;
 }
 .ic-gear:hover { opacity: 1; color: var(--accent); background: var(--hover); }
 .ic-gear:disabled { cursor: default; opacity: 0.6; color: currentColor; background: transparent; }
 .ic-gear.busy:disabled { opacity: 1; }
-/* 迷你进度环：盖掉 naive circle 默认 120px（scoped 优先级不稳，带 .n-progress 拉高） */
+/* 迷你进度环：盖掉 naive circle 默认 120px */
 .ic-gear .tag-prog.n-progress.n-progress--circle { width: 13px; height: 13px; display: block; }
 .spin { animation: ic-spin 0.9s linear infinite; }
 @keyframes ic-spin { to { transform: rotate(360deg); } }

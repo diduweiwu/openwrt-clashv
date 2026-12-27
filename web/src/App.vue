@@ -242,16 +242,23 @@ async function startCoreDownload() {
 <style scoped>
 /* NConfigProvider 自带一层 div，需接上 #app 的 height:100% 链，侧栏才能占满全高 */
 .provider { height: 100%; }
-.layout { display: flex; height: 100%; }
-.layout-top { flex-direction: column; }
+.layout { display: flex; height: 100%; gap: 12px; }
+.layout-top { flex-direction: column; gap: 0; }
 .content {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 10px 40px;
+  padding: 10px 14px 40px 0;
+  scroll-behavior: smooth;
 }
+/* 顶部菜单模式没有左侧栏占位，内容区左右补回留白 */
+.layout-top .content { padding: 12px 14px 40px; }
+/* 手机：底部固定导航让出空间（含 iPhone 安全区），内容左右留白与导航对齐 */
 @media (max-width: 760px) {
-  .layout { flex-direction: column; }
-  .content { padding: 8px 10px 30px; }
+  .layout { flex-direction: column; gap: 0; }
+  .content,
+  .layout-top .content {
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom, 0px));
+  }
 }
 .dl-body { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0 2px; }
 .dl-text { font-size: 13px; text-align: center; min-height: 18px; }

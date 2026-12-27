@@ -122,6 +122,7 @@ onMounted(load)
               {{ delayOf(node) > 0 ? delayOf(node) + 'ms' : switching === g.name + '@' + node ? '切换中…' : '' }}
             </span>
           </span>
+          <span v-if="node === g.now" class="n-check"><AppIcon name="check" :size="11" :stroke-width="2.6" /></span>
         </button>
       </div>
     </n-card>
@@ -139,29 +140,44 @@ onMounted(load)
 .g-title h3 { font-size: 15px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nodes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 10px;
 }
 .node-card {
+  position: relative;
   display: flex; flex-direction: column; gap: 7px;
   text-align: left;
-  padding: 11px 12px;
-  border-radius: 11px;
+  padding: 12px 13px;
+  border-radius: 15px;
   background: var(--bg-card-2);
-  border: 1.5px solid transparent;
+  border: 1.5px solid var(--border);
   min-width: 0;
   cursor: pointer; font: inherit; color: inherit;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
 }
-.node-card:hover { border-color: var(--accent); }
+.node-card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .node-card.current {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+.node-card.current .n-name { padding-right: 20px; }
 .n-name {
-  font-size: 13px; font-weight: 500;
+  font-size: 13px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .n-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.n-type { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
-.n-delay { font-size: 12px; }
+.n-type {
+  color: var(--text-dim); font-size: 10.5px; text-transform: uppercase;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.n-delay {
+  font-size: 11px; font-weight: 600; white-space: nowrap; flex: none;
+  padding: 2px 7px; border-radius: 999px; background: var(--bg-card);
+}
+.n-check {
+  position: absolute; top: 9px; right: 9px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 </style>
