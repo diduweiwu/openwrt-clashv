@@ -935,11 +935,6 @@ function currentOf(g) {
                 </n-button>
               </div>
             </div>
-            <div v-if="status?.profile" class="hero-sub">
-              <span class="hero-chip profile">
-                <AppIcon name="file-text" :size="12" />{{ status.profile }}
-              </span>
-            </div>
           </div>
         </div>
         <!-- 圆形控制按钮：与相邻按钮同高（52px），主按钮随运行态切换启动/停止配色 -->
@@ -1586,7 +1581,7 @@ function currentOf(g) {
 .hero-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .hero-chip {
   display: inline-flex; align-items: center; gap: 6px;
-  max-width: 100%; padding: 6px 11px;
+  max-width: 100%; height: 30px; padding: 0 11px;
   border-radius: 999px;
   background: var(--bg-card-2); border: 1px solid var(--border);
   color: var(--text-dim); font-size: 12px;
@@ -1608,8 +1603,8 @@ function currentOf(g) {
 .hero-card :deep(.plugin-tag) {
   --n-color: rgba(255, 255, 255, 0.18) !important;
   --n-text-color: #fff !important;
-  height: auto;
-  padding: 6px 11px;
+  height: 30px;
+  padding: 0 11px;
   border: 1px solid transparent !important;
   border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.18) !important;
@@ -1635,8 +1630,8 @@ function currentOf(g) {
   --n-border-pressed: 1px solid rgba(255, 255, 255, 0.35) !important;
   --n-border-focus: 1px solid rgba(255, 255, 255, 0.35) !important;
   --n-icon-margin: 0 6px 0 0 !important;
-  height: auto !important;
-  padding: 7px 12px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
   border-radius: 999px !important;
   font-size: 12px !important;
   line-height: normal !important;
@@ -2071,12 +2066,13 @@ html[data-theme='dark'] .cfg-edit.n-input { background: var(--bg); }
   .hero-title { font-size: 24px; }
   .hero-title-dot { width: 14px; height: 14px; }
   .hero-topline { gap: 6px; }
-  .hero-chip { font-size: 10.5px; padding: 4px 8px; gap: 4px; }
-  .hero-card :deep(.plugin-tag) { font-size: 10.5px; padding: 4px 8px; }
+  .hero-chip { height: 26px; font-size: 10.5px; padding: 0 8px; gap: 4px; }
+  .hero-card :deep(.plugin-tag) { height: 26px; font-size: 10.5px; padding: 0 8px; }
   .hero-card :deep(.plugin-tag .n-tag__content) { gap: 4px; }
   .hero-card :deep(.hero-init-btn) {
     --n-icon-margin: 0 4px 0 0 !important;
-    padding: 5px 9px !important;
+    height: 26px !important;
+    padding: 0 9px !important;
     font-size: 10.5px !important;
   }
   .hero-chip svg { width: 11px; height: 11px; }
@@ -2111,7 +2107,9 @@ html[data-theme='dark'] .cfg-edit.n-input { background: var(--bg); }
   .node-card { padding: 11px 12px; }
 }
 @media (max-width: 420px) {
-  .hero-chip { font-size: 11px; padding: 5px 9px; }
+  .hero-chip { font-size: 11px; padding: 0 9px; }
+  .hero-card :deep(.plugin-tag) { font-size: 11px; padding: 0 9px; }
+  .hero-card :deep(.hero-init-btn) { font-size: 11px !important; padding: 0 10px !important; }
   .grp-body { grid-template-columns: 1fr; }
   .meta-grid { grid-template-columns: 1fr; }
 }
