@@ -250,6 +250,12 @@ html.glass-on .sidebar {
   -webkit-backdrop-filter: blur(14px) saturate(1.35) brightness(var(--glass-dim, 1));
   backdrop-filter: blur(14px) saturate(1.35) brightness(var(--glass-dim, 1));
 }
+/* 手机端导航是 position: fixed 的底部悬浮条，上面的磨砂规则（特异性更高）
+   会把 .sidebar 改回 relative，导致导航跑到页面顶部且样式错乱；移动端恢复 fixed，
+   overflow: hidden 保留用于裁切面板内光斑 */
+@media (max-width: 760px) {
+  html.glass-on .sidebar { position: fixed; }
+}
 html.glass-on .n-card::before,
 html.glass-on .sidebar::before {
   content: "";

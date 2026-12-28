@@ -905,7 +905,7 @@ function currentOf(g) {
                 <AppIcon v-else name="refresh" :size="11" :class="{ spin: pluginChecking || pluginBusy }" />
               </button>
             </n-tag>
-            <n-button v-if="wizardEntry" size="tiny" type="primary" secondary title="逐步下载内核、添加订阅并启动" @click="openWizard">
+            <n-button v-if="wizardEntry" size="tiny" type="primary" secondary class="hero-init-btn" title="逐步下载内核、添加订阅并启动" @click="openWizard">
               <template #icon><AppIcon name="zap" :size="12" /></template>初始化
             </n-button>
             <!-- 模式与运行状态放到顶部一排（手机端缩小，和插件版本/工具钮同一行） -->
@@ -1619,6 +1619,30 @@ function currentOf(g) {
 }
 .hero-card :deep(.plugin-tag .n-tag__content) { color: #fff !important; }
 .hero-card :deep(.plugin-tag .tag-refresh) { color: #fff !important; }
+/* 初始化入口钮与版本 tag / 模式胶囊同尺寸：tiny 按钮默认 22px 高会明显偏小，
+   统一内边距、字号、行高、圆角与半透明白底（padding 比 chip 多 1px 补偿按钮无边框） */
+.hero-card :deep(.hero-init-btn) {
+  --n-color: rgba(255, 255, 255, 0.18) !important;
+  --n-color-hover: rgba(255, 255, 255, 0.28) !important;
+  --n-color-pressed: rgba(255, 255, 255, 0.24) !important;
+  --n-color-focus: rgba(255, 255, 255, 0.28) !important;
+  --n-text-color: #fff !important;
+  --n-text-color-hover: #fff !important;
+  --n-text-color-pressed: #fff !important;
+  --n-text-color-focus: #fff !important;
+  --n-border: 1px solid transparent !important;
+  --n-border-hover: 1px solid rgba(255, 255, 255, 0.35) !important;
+  --n-border-pressed: 1px solid rgba(255, 255, 255, 0.35) !important;
+  --n-border-focus: 1px solid rgba(255, 255, 255, 0.35) !important;
+  --n-icon-margin: 0 6px 0 0 !important;
+  height: auto !important;
+  padding: 7px 12px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  line-height: normal !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
 .hero-actions { display: flex; align-items: center; gap: 12px; flex: none; }
 /* 圆形控制按钮：主按钮（启动/停止）与重启按钮同为 52px 高，移动端统一 48px */
 .ctrl-btn {
@@ -2050,6 +2074,11 @@ html[data-theme='dark'] .cfg-edit.n-input { background: var(--bg); }
   .hero-chip { font-size: 10.5px; padding: 4px 8px; gap: 4px; }
   .hero-card :deep(.plugin-tag) { font-size: 10.5px; padding: 4px 8px; }
   .hero-card :deep(.plugin-tag .n-tag__content) { gap: 4px; }
+  .hero-card :deep(.hero-init-btn) {
+    --n-icon-margin: 0 4px 0 0 !important;
+    padding: 5px 9px !important;
+    font-size: 10.5px !important;
+  }
   .hero-chip svg { width: 11px; height: 11px; }
   .hero-chip.profile { display: none; }
   .hero-headline .hero-sub { display: none; }
